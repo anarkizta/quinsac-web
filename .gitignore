@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# media sources and temporary file lists (do not remove /public/frames)
+/ensamble.mp4
+/operacion.mp4
+/lista.txt
