@@ -9,7 +9,7 @@ export const sansStyle: CSSProperties = { fontFamily: SANS_FONT };
 export const monoStyle: CSSProperties = { fontFamily: MONO_FONT };
 
 export const focusRing =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#82DF26]";
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-border";
 
 export const NAV_LINKS = [
   { href: "#ensamble", label: "Ensamble" },

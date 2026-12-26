@@ -25,12 +25,12 @@ const OPERATION_STAGES = [
 /** Bloque editorial de operación: conecta la secuencia visual con el método de trabajo. */
 export default function OperationSection() {
   return (
-    <section id="operacion" className="border-t border-white/[0.08] bg-[#12161A]">
+    <section id="operacion" className="border-t border-hairline bg-background">
       <div className="mx-auto w-full max-w-[1440px] px-5 py-16 sm:px-8 lg:px-10 lg:py-24">
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-6" data-reveal>
             <SectionEyebrow>01 · Operación</SectionEyebrow>
-            <h2 className="mt-5 max-w-xl text-3xl font-semibold leading-tight tracking-[-0.02em] text-[#E8EDF0] text-balance sm:text-4xl">
+            <h2 className="mt-5 max-w-xl text-3xl font-semibold leading-tight tracking-[-0.02em] text-foreground text-balance sm:text-4xl">
               Del ensamble a la operación continua.
             </h2>
             <p className="mt-5 max-w-lg text-sm leading-6 text-zinc-400 sm:text-base sm:leading-7">
@@ -47,8 +47,8 @@ export default function OperationSection() {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="overflow-hidden border border-white/[0.08] bg-[#161C21]">
-              <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-5 py-3">
+            <div className="overflow-hidden border border-hairline bg-surface">
+              <div className="flex items-center justify-between gap-4 border-b border-hairline px-5 py-3">
                 <p
                   className="text-[10px] uppercase tracking-[0.24em] text-zinc-400"
                   style={monoStyle}
@@ -57,10 +57,10 @@ export default function OperationSection() {
                 </p>
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-1.5 bg-[#82DF26]"
+                  className="h-1.5 w-1.5 bg-accent-lime"
                 />
               </div>
-              <ol className="divide-y divide-white/[0.08]">
+              <ol className="divide-y divide-hairline">
                 {OPERATION_STAGES.map((stage, index) => (
                   <li
                     key={stage.index}

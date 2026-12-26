@@ -8,7 +8,7 @@ export default function SectionEyebrow({ children }: { children: ReactNode }) {
       className="flex items-center gap-3 text-[11px] uppercase tracking-[0.3em] text-zinc-400"
       style={monoStyle}
     >
-      <span aria-hidden="true" className="h-px w-8 bg-[#82DF26]" />
+      <span aria-hidden="true" className="h-px w-8 bg-accent-lime" />
       {children}
     </p>
   );

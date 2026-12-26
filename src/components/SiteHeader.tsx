@@ -33,7 +33,7 @@ export default function SiteHeader() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#12161A]/92 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-hairline bg-header-bg backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-4 px-5 sm:px-8 lg:h-[72px] lg:px-10">
         <a
           href="#inicio"
@@ -59,7 +59,7 @@ export default function SiteHeader() {
               <li key={link.href}>
                 <a
                   href={link.href}
-                  className={`nav-link hover:text-[#E8EDF0] ${focusRing}`}
+                  className={`nav-link hover:text-foreground ${focusRing}`}
                 >
                   {link.label}
                 </a>
@@ -71,7 +71,7 @@ export default function SiteHeader() {
         <div className="flex items-center gap-2">
           <a
             href="#contacto"
-            className={`pressable hidden h-10 items-center justify-center bg-[#82DF26] px-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#12161A] hover:bg-[#93ef3a] lg:inline-flex ${focusRing}`}
+            className={`pressable hidden h-10 items-center justify-center bg-accent-lime px-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-ink hover:bg-accent-lime-hover lg:inline-flex ${focusRing}`}
             style={monoStyle}
           >
             Cotizar proyecto
@@ -83,16 +83,16 @@ export default function SiteHeader() {
             aria-expanded={open}
             aria-label={open ? "Cerrar menú" : "Abrir menú"}
             onClick={() => setOpen((current) => !current)}
-            className={`pressable inline-flex h-10 w-10 items-center justify-center border border-white/[0.12] bg-[#161C21] text-[#E8EDF0] hover:border-white/[0.24] hover:bg-[#1A2228] lg:hidden ${focusRing}`}
+            className={`pressable inline-flex h-10 w-10 items-center justify-center border border-hairline-strong bg-surface text-foreground hover:border-hairline-stronger hover:bg-surface-elevated lg:hidden ${focusRing}`}
           >
             <span aria-hidden="true" className="relative block h-4 w-5">
               <span
-                className={`absolute left-0 top-[5px] h-px w-5 bg-[#E8EDF0] transition-transform duration-200 ease-out motion-reduce:transition-none ${
+                className={`absolute left-0 top-[5px] h-px w-5 bg-foreground transition-transform duration-200 ease-out motion-reduce:transition-none ${
                   open ? "translate-y-[3px] rotate-45" : ""
                 }`}
               />
               <span
-                className={`absolute left-0 top-[11px] h-px w-5 bg-[#E8EDF0] transition-transform duration-200 ease-out motion-reduce:transition-none ${
+                className={`absolute left-0 top-[11px] h-px w-5 bg-foreground transition-transform duration-200 ease-out motion-reduce:transition-none ${
                   open ? "-translate-y-[3px] -rotate-45" : ""
                 }`}
               />
@@ -104,7 +104,7 @@ export default function SiteHeader() {
       {open ? (
         <div
           id="menu-movil"
-          className="mobile-menu absolute inset-x-0 top-full z-50 border-t border-white/[0.08] bg-[#12161A]/98 shadow-[0_24px_48px_rgba(0,0,0,0.45)] backdrop-blur-md lg:hidden"
+          className="mobile-menu absolute inset-x-0 top-full z-50 border-t border-hairline bg-menu-bg shadow-[0_24px_48px_var(--floating-shadow)] backdrop-blur-md lg:hidden"
         >
           <nav
             aria-label="Navegación móvil"
@@ -116,7 +116,7 @@ export default function SiteHeader() {
                   <a
                     href={link.href}
                     onClick={() => setOpen(false)}
-                    className={`flex items-center justify-between border-b border-white/[0.08] py-4 text-[12px] uppercase tracking-[0.2em] text-zinc-200 hover:text-[#E8EDF0] ${focusRing}`}
+                    className={`flex items-center justify-between border-b border-hairline py-4 text-[12px] uppercase tracking-[0.2em] text-zinc-200 hover:text-foreground ${focusRing}`}
                     style={monoStyle}
                   >
                     <span className="flex items-center gap-4">
@@ -136,7 +136,7 @@ export default function SiteHeader() {
             <a
               href="#contacto"
               onClick={() => setOpen(false)}
-              className={`pressable mt-5 flex h-11 items-center justify-center bg-[#82DF26] px-5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#12161A] hover:bg-[#93ef3a] ${focusRing}`}
+              className={`pressable mt-5 flex h-11 items-center justify-center bg-accent-lime px-5 text-[11px] font-semibold uppercase tracking-[0.2em] text-accent-ink hover:bg-accent-lime-hover ${focusRing}`}
               style={monoStyle}
             >
               Cotizar proyecto

@@ -16,7 +16,7 @@ import {
 
 const heroGrid: CSSProperties = {
   backgroundImage:
-    "linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px)",
+    "linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px)",
   backgroundSize: "88px 88px",
   maskImage: "linear-gradient(to bottom, black, transparent 92%)",
   WebkitMaskImage: "linear-gradient(to bottom, black, transparent 92%)",
@@ -168,21 +168,21 @@ const OFFICES = [
 ] as const;
 
 const articleClass =
-  "border-b border-white/[0.08] px-5 py-16 sm:px-8 lg:px-8 lg:py-24 xl:px-10";
-const subSectionClass = "scroll-mt-28 border-t border-white/[0.08] pt-10 mt-10";
-const linkActionClass = `inline-flex items-center gap-2 border-b border-[#82DF26] pb-1 text-[11px] uppercase tracking-[0.2em] text-[#E8EDF0] transition-colors duration-150 hover:text-[#82DF26] ${focusRing}`;
+  "border-b border-hairline px-5 py-16 sm:px-8 lg:px-8 lg:py-24 xl:px-10";
+const subSectionClass = "scroll-mt-28 border-t border-hairline pt-10 mt-10";
+const linkActionClass = `inline-flex items-center gap-2 border-b border-accent-border pb-1 text-[11px] uppercase tracking-[0.2em] text-foreground transition-colors duration-150 hover:text-accent-text ${focusRing}`;
 
 export default function Home() {
   return (
     <div
-      className="flex min-h-screen flex-1 flex-col bg-[#12161A] text-[#E8EDF0] selection:bg-[#82DF26] selection:text-[#12161A]"
+      className="flex min-h-screen flex-1 flex-col bg-background text-foreground selection:bg-accent-lime selection:text-accent-ink"
       style={sansStyle}
     >
       <RevealController />
 
       <a
         href="#contenido"
-        className={`sr-only focus:not-sr-only focus:absolute focus:left-5 focus:top-5 focus:z-[60] focus:bg-[#82DF26] focus:px-4 focus:py-3 focus:text-[12px] focus:font-semibold focus:uppercase focus:tracking-[0.18em] focus:text-[#12161A] ${focusRing}`}
+        className={`sr-only focus:not-sr-only focus:absolute focus:left-5 focus:top-5 focus:z-[60] focus:bg-accent-lime focus:px-4 focus:py-3 focus:text-[12px] focus:font-semibold focus:uppercase focus:tracking-[0.18em] focus:text-accent-ink ${focusRing}`}
         style={monoStyle}
       >
         Saltar al contenido
@@ -193,14 +193,14 @@ export default function Home() {
       <main id="contenido" className="flex-1">
         <section
           id="inicio"
-          className="relative overflow-hidden border-b border-white/[0.08]"
+          className="relative overflow-hidden border-b border-hairline"
         >
           <div aria-hidden="true" className="pointer-events-none absolute inset-0">
             <div
               className="absolute inset-0"
               style={{
                 background:
-                  "radial-gradient(ellipse 70% 80% at 12% 0%, rgba(30, 92, 55, 0.34) 0%, rgba(30, 92, 55, 0.1) 45%, rgba(18, 22, 26, 0) 72%)",
+                  "radial-gradient(ellipse 70% 80% at 12% 0%, var(--hero-glow-1) 0%, var(--hero-glow-2) 45%, var(--glow-transparent) 72%)",
               }}
             />
             <div className="absolute inset-0 opacity-50" style={heroGrid} />
@@ -215,7 +215,7 @@ export default function Home() {
                 <SectionEyebrow>Quinsac Limitada · Ingeniería aplicada</SectionEyebrow>
               </div>
               <h1
-                className="hero-rise mt-7 max-w-4xl text-4xl font-semibold leading-[1.04] tracking-[-0.03em] text-[#E8EDF0] text-balance sm:text-6xl lg:text-7xl"
+                className="hero-rise mt-7 max-w-4xl text-4xl font-semibold leading-[1.04] tracking-[-0.03em] text-foreground text-balance sm:text-6xl lg:text-7xl"
                 style={{ animationDelay: "130ms" }}
               >
                 Precisión que se ensambla.
@@ -235,7 +235,7 @@ export default function Home() {
               >
                 <a
                   href="#recorrido"
-                  className={`pressable inline-flex h-11 items-center justify-center gap-3 bg-[#82DF26] px-5 text-[12px] font-semibold uppercase tracking-[0.2em] text-[#12161A] hover:bg-[#93ef3a] ${focusRing}`}
+                  className={`pressable inline-flex h-11 items-center justify-center gap-3 bg-accent-lime px-5 text-[12px] font-semibold uppercase tracking-[0.2em] text-accent-ink hover:bg-accent-lime-hover ${focusRing}`}
                   style={monoStyle}
                 >
                   Recorrer el proceso
@@ -243,7 +243,7 @@ export default function Home() {
                 </a>
                 <a
                   href="#contacto"
-                  className={`pressable inline-flex h-11 items-center justify-center border border-white/[0.12] bg-[#161C21] px-5 text-[12px] uppercase tracking-[0.2em] text-zinc-200 hover:border-white/[0.24] hover:bg-[#1A2228] ${focusRing}`}
+                  className={`pressable inline-flex h-11 items-center justify-center border border-hairline-strong bg-surface px-5 text-[12px] uppercase tracking-[0.2em] text-zinc-200 hover:border-hairline-stronger hover:bg-surface-elevated ${focusRing}`}
                   style={monoStyle}
                 >
                   Cotizar proyecto
@@ -256,8 +256,8 @@ export default function Home() {
               aria-label="Ficha del recorrido visual"
               style={{ animationDelay: "340ms" }}
             >
-              <dl className="grid grid-cols-3 border border-white/[0.08] bg-[#161C21]/80 backdrop-blur-sm">
-                <div className="border-r border-white/[0.08] p-4 sm:p-5">
+              <dl className="grid grid-cols-3 border border-hairline bg-surface-80 backdrop-blur-sm">
+                <div className="border-r border-hairline p-4 sm:p-5">
                   <dt
                     className="text-[10px] uppercase tracking-[0.24em] text-zinc-500"
                     style={monoStyle}
@@ -268,7 +268,7 @@ export default function Home() {
                     02
                   </dd>
                 </div>
-                <div className="border-r border-white/[0.08] p-4 sm:p-5">
+                <div className="border-r border-hairline p-4 sm:p-5">
                   <dt
                     className="text-[10px] uppercase tracking-[0.24em] text-zinc-500"
                     style={monoStyle}
@@ -297,8 +297,8 @@ export default function Home() {
               >
                 Scroll · Ensamble (001–096) → Relevo → Operación (001–096)
               </p>
-              <dl className="mt-3 grid grid-cols-2 gap-px border border-white/[0.08] bg-white/[0.08]">
-                <div className="bg-[#161C21]/80 p-4 backdrop-blur-sm">
+              <dl className="mt-3 grid grid-cols-2 gap-px border border-hairline bg-hairline">
+                <div className="bg-surface-80 p-4 backdrop-blur-sm">
                   <dt
                     className="text-[10px] uppercase tracking-[0.2em] text-zinc-500"
                     style={monoStyle}
@@ -307,7 +307,7 @@ export default function Home() {
                   </dt>
                   <dd className="mt-1.5 text-[13px] text-zinc-300">Los Ángeles · Biobío</dd>
                 </div>
-                <div className="bg-[#161C21]/80 p-4 backdrop-blur-sm">
+                <div className="bg-surface-80 p-4 backdrop-blur-sm">
                   <dt
                     className="text-[10px] uppercase tracking-[0.2em] text-zinc-500"
                     style={monoStyle}
@@ -324,13 +324,36 @@ export default function Home() {
         <section
           id="recorrido"
           data-stage-scroll
-          className="relative border-b border-white/[0.08] bg-[#12161A]"
+          className="relative overflow-x-clip border-b border-hairline bg-background"
         >
+          {/* Marco editorial: acompaña el relevo 01 → 02 con desplazamiento GPU. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-30 hidden lg:block"
+          >
+            <div className="sticky top-16 mx-auto h-[calc(100svh-4rem)] w-full max-w-[1440px] px-4 py-4">
+              <div className="stage-split-frame-ensamble absolute inset-4 border border-hairline">
+                <span className="absolute -top-px left-0 h-px w-16 bg-accent-lime" />
+                <span className="absolute left-3 top-3 h-1.5 w-1.5 bg-accent-lime" />
+              </div>
+              <div className="stage-split-frame-operacion absolute inset-4 border border-hairline">
+                <span className="absolute -top-px right-0 h-px w-16 bg-accent-lime" />
+                <span className="absolute bottom-3 right-3 h-1.5 w-1.5 bg-accent-lime" />
+              </div>
+              <div className="stage-sweep absolute inset-4" aria-hidden="true">
+                <div className="stage-sweep-beam" />
+              </div>
+              <div className="stage-trail" aria-hidden="true">
+                <div className="stage-trail-edge" />
+              </div>
+            </div>
+          </div>
+
           <div className="mx-auto grid w-full max-w-[1440px] lg:grid-cols-12">
-            <div className="order-2 min-w-0 lg:order-1 lg:col-span-5 lg:border-r lg:border-white/[0.08]">
+            <div className="stage-editorial-col order-2 min-w-0 lg:col-span-5">
               {/* Telemetría sobria: odómetros de empresa */}
               <div
-                className="border-b border-white/[0.08] bg-[#161C21]/45 px-5 py-6 sm:px-8 lg:px-8 lg:py-7 xl:px-10"
+                className="border-b border-hairline bg-surface-45 px-5 py-6 sm:px-8 lg:px-8 lg:py-7 xl:px-10"
                 data-reveal
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -347,13 +370,13 @@ export default function Home() {
                     Lectura por capítulos · 04
                   </p>
                 </div>
-                <dl className="mt-4 grid grid-cols-3 border border-white/[0.08] bg-[#12161A]">
+                <dl className="mt-4 grid grid-cols-3 border border-hairline bg-background">
                   {ODOMETER_METRICS.map((metric, index) => (
                     <div
                       key={metric.code}
                       className={`p-3.5 sm:p-4 ${
                         index < ODOMETER_METRICS.length - 1
-                          ? "border-r border-white/[0.08]"
+                          ? "border-r border-hairline"
                           : ""
                       }`}
                     >
@@ -388,7 +411,7 @@ export default function Home() {
                           <span
                             key={tick}
                             className={`h-1 w-1 ${
-                              tick === 0 ? "bg-[#82DF26]" : "bg-white/[0.12]"
+                              tick === 0 ? "bg-accent-lime" : "bg-hairline-strong"
                             }`}
                           />
                         ))}
@@ -396,6 +419,25 @@ export default function Home() {
                     </div>
                   ))}
                 </dl>
+
+                <div
+                  aria-hidden="true"
+                  className="stage-mode relative mt-4 grid grid-cols-2 overflow-hidden border border-hairline bg-background"
+                >
+                  <span
+                    className="stage-mode-ensamble px-3 py-2 text-[10px] uppercase tracking-[0.18em] text-zinc-100"
+                    style={monoStyle}
+                  >
+                    01 · Ensamble
+                  </span>
+                  <span
+                    className="stage-mode-operacion px-3 py-2 text-[10px] uppercase tracking-[0.18em] text-zinc-500"
+                    style={monoStyle}
+                  >
+                    02 · Operación
+                  </span>
+                  <span className="stage-mode-indicator pointer-events-none absolute bottom-0 left-0 h-px w-1/2 bg-accent-lime" />
+                </div>
               </div>
 
               {/* 01 · Ensamble */}
@@ -410,7 +452,7 @@ export default function Home() {
                       Cap. 01 / 04
                     </span>
                   </div>
-                  <h2 className="mt-5 text-3xl font-semibold leading-tight tracking-[-0.02em] text-[#E8EDF0] text-balance sm:text-[2.35rem]">
+                  <h2 className="mt-5 text-3xl font-semibold leading-tight tracking-[-0.02em] text-foreground text-balance sm:text-[2.35rem]">
                     Talento e ingeniería al servicio de la operación.
                   </h2>
                   <p className="mt-5 text-sm leading-6 text-zinc-400 sm:text-base sm:leading-7">
@@ -440,17 +482,17 @@ export default function Home() {
                         className="flex items-center gap-2 text-[11px] text-zinc-300"
                         style={monoStyle}
                       >
-                        <span aria-hidden="true" className="h-1 w-1 bg-[#82DF26]" />
+                        <span aria-hidden="true" className="h-1 w-1 bg-accent-lime" />
                         {sector}
                       </li>
                     ))}
                   </ul>
 
                   <div
-                    className="mt-8 grid gap-px overflow-hidden border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2"
+                    className="mt-8 grid gap-px overflow-hidden border border-hairline bg-hairline sm:grid-cols-2"
                     data-reveal
                   >
-                    <div className="bg-[#161C21] p-5">
+                    <div className="bg-surface p-5">
                       <h3
                         className="text-[10px] uppercase tracking-[0.28em] text-zinc-500"
                         style={monoStyle}
@@ -463,7 +505,7 @@ export default function Home() {
                         previos hasta la puesta en marcha.
                       </p>
                     </div>
-                    <div className="bg-[#161C21] p-5">
+                    <div className="bg-surface p-5">
                       <h3
                         className="text-[10px] uppercase tracking-[0.28em] text-zinc-500"
                         style={monoStyle}
@@ -475,7 +517,7 @@ export default function Home() {
                         ofreciendo soluciones innovadoras y sustentables con precios competitivos.
                       </p>
                     </div>
-                    <div className="bg-[#161C21] p-5">
+                    <div className="bg-surface p-5">
                       <h3
                         className="text-[10px] uppercase tracking-[0.28em] text-zinc-500"
                         style={monoStyle}
@@ -490,14 +532,14 @@ export default function Home() {
                           >
                             <span
                               aria-hidden="true"
-                              className="mt-[7px] h-1 w-1 shrink-0 bg-[#82DF26]"
+                              className="mt-[7px] h-1 w-1 shrink-0 bg-accent-lime"
                             />
                             {value}
                           </li>
                         ))}
                       </ul>
                     </div>
-                    <div className="bg-[#161C21] p-5">
+                    <div className="bg-surface p-5">
                       <h3
                         className="text-[10px] uppercase tracking-[0.28em] text-zinc-500"
                         style={monoStyle}
@@ -527,7 +569,7 @@ export default function Home() {
                       Cap. 02 / 04
                     </span>
                   </div>
-                  <h2 className="mt-5 text-3xl font-semibold leading-tight tracking-[-0.02em] text-[#E8EDF0] text-balance sm:text-[2.35rem]">
+                  <h2 className="mt-5 text-3xl font-semibold leading-tight tracking-[-0.02em] text-foreground text-balance sm:text-[2.35rem]">
                     Del ensamble a la operación continua.
                   </h2>
                   <p className="mt-5 text-sm leading-6 text-zinc-400 sm:text-base sm:leading-7">
@@ -538,19 +580,19 @@ export default function Home() {
                 </div>
 
                 <div
-                  className="mt-8 overflow-hidden border border-white/[0.08] bg-[#161C21]"
+                  className="mt-8 overflow-hidden border border-hairline bg-surface"
                   data-reveal
                 >
-                  <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-5 py-3">
+                  <div className="flex items-center justify-between gap-4 border-b border-hairline px-5 py-3">
                     <p
                       className="text-[10px] uppercase tracking-[0.24em] text-zinc-400"
                       style={monoStyle}
                     >
                       Secuencia operativa
                     </p>
-                    <span aria-hidden="true" className="h-1.5 w-1.5 bg-[#82DF26]" />
+                    <span aria-hidden="true" className="h-1.5 w-1.5 bg-accent-lime" />
                   </div>
-                  <ol className="divide-y divide-white/[0.08]">
+                  <ol className="divide-y divide-hairline">
                     {OPERATION_STAGES.map((stage) => (
                       <li
                         key={stage.index}
@@ -588,7 +630,7 @@ export default function Home() {
                       Cap. 03 / 04
                     </span>
                   </div>
-                  <h2 className="mt-5 text-3xl font-semibold leading-tight tracking-[-0.02em] text-[#E8EDF0] text-balance sm:text-[2.35rem]">
+                  <h2 className="mt-5 text-3xl font-semibold leading-tight tracking-[-0.02em] text-foreground text-balance sm:text-[2.35rem]">
                     Capacidades para cada etapa del proyecto.
                   </h2>
                   <p className="mt-5 text-sm leading-6 text-zinc-400 sm:text-base sm:leading-7">
@@ -607,22 +649,22 @@ export default function Home() {
                       >
                         Servicios
                       </p>
-                      <h3 className="mt-2 text-xl font-semibold tracking-[-0.01em] text-[#E8EDF0]">
+                      <h3 className="mt-2 text-xl font-semibold tracking-[-0.01em] text-foreground">
                         Cuatro frentes, una misma disciplina técnica.
                       </h3>
                     </div>
                     <span
                       aria-hidden="true"
-                      className="mb-1 hidden h-1.5 w-1.5 shrink-0 bg-[#82DF26] sm:block"
+                      className="mb-1 hidden h-1.5 w-1.5 shrink-0 bg-accent-lime sm:block"
                     />
                   </div>
 
-                  <ol className="mt-6 grid gap-px overflow-hidden border border-white/[0.08] bg-white/[0.08]">
+                  <ol className="mt-6 grid gap-px overflow-hidden border border-hairline bg-hairline">
                     {SERVICES.map((service) => (
                       <li
                         key={service.index}
                         data-reveal
-                        className="capability-card group relative bg-[#161C21] p-5 sm:p-6"
+                        className="capability-card group relative bg-surface p-5 sm:p-6"
                       >
                         <p
                           className="text-[10px] uppercase tracking-[0.28em] text-zinc-500"
@@ -630,13 +672,13 @@ export default function Home() {
                         >
                           {service.index} · Servicio
                         </p>
-                        <h4 className="mt-3 text-base font-semibold tracking-[-0.01em] text-[#E8EDF0]">
+                        <h4 className="mt-3 text-base font-semibold tracking-[-0.01em] text-foreground">
                           {service.title}
                         </h4>
                         <p className="mt-2 text-[13px] leading-6 text-zinc-400">
                           {service.description}
                         </p>
-                        <ul className="mt-4 space-y-2 border-t border-white/[0.08] pt-4">
+                        <ul className="mt-4 space-y-2 border-t border-hairline pt-4">
                           {service.items.map((item) => (
                             <li
                               key={item}
@@ -644,7 +686,7 @@ export default function Home() {
                             >
                               <span
                                 aria-hidden="true"
-                                className="mt-[7px] h-1 w-1 shrink-0 bg-[#82DF26]"
+                                className="mt-[7px] h-1 w-1 shrink-0 bg-accent-lime"
                               />
                               {item}
                             </li>
@@ -654,7 +696,7 @@ export default function Home() {
                     ))}
                   </ol>
 
-                  <div className="flex flex-wrap gap-2 border border-t-0 border-white/[0.08] bg-[#161C21] px-5 py-4">
+                  <div className="flex flex-wrap gap-2 border border-t-0 border-hairline bg-surface px-5 py-4">
                     <span
                       className="w-full text-[10px] uppercase tracking-[0.24em] text-zinc-300"
                       style={monoStyle}
@@ -664,7 +706,7 @@ export default function Home() {
                     {TRANSVERSAL_CAPABILITIES.map((capability) => (
                       <span
                         key={capability}
-                        className="border border-white/[0.08] px-2 py-1 text-[10px] uppercase tracking-[0.16em] text-zinc-500"
+                        className="border border-hairline px-2 py-1 text-[10px] uppercase tracking-[0.16em] text-zinc-500"
                         style={monoStyle}
                       >
                         {capability}
@@ -674,7 +716,7 @@ export default function Home() {
 
                   <a
                     href="#contacto"
-                    className={`mt-6 inline-flex h-10 items-center justify-center gap-2 border border-white/[0.12] bg-[#161C21] px-4 text-[11px] uppercase tracking-[0.2em] text-zinc-200 transition-colors duration-150 hover:border-white/[0.24] hover:bg-[#1A2228] ${focusRing}`}
+                    className={`mt-6 inline-flex h-10 items-center justify-center gap-2 border border-hairline-strong bg-surface px-4 text-[11px] uppercase tracking-[0.2em] text-zinc-200 transition-colors duration-150 hover:border-hairline-stronger hover:bg-surface-elevated ${focusRing}`}
                     style={monoStyle}
                   >
                     Solicitar propuesta
@@ -691,7 +733,7 @@ export default function Home() {
                     >
                       Propuesta técnica con drones
                     </p>
-                    <h3 className="mt-2 text-xl font-semibold tracking-[-0.01em] text-[#E8EDF0]">
+                    <h3 className="mt-2 text-xl font-semibold tracking-[-0.01em] text-foreground">
                       Lectura aérea para decisiones en terreno.
                     </h3>
                     <p className="mt-4 text-[13px] leading-6 text-zinc-400 sm:text-sm sm:leading-6">
@@ -702,18 +744,18 @@ export default function Home() {
                   </div>
 
                   <ol
-                    className="mt-6 grid gap-px overflow-hidden border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2"
+                    className="mt-6 grid gap-px overflow-hidden border border-hairline bg-hairline sm:grid-cols-2"
                     data-reveal
                   >
                     {DRONE_DELIVERABLES.map((deliverable) => (
-                      <li key={deliverable.index} className="bg-[#161C21] p-5">
+                      <li key={deliverable.index} className="bg-surface p-5">
                         <p
                           className="text-[10px] uppercase tracking-[0.26em] text-zinc-500"
                           style={monoStyle}
                         >
                           {deliverable.index}
                         </p>
-                        <h4 className="mt-2.5 text-sm font-semibold tracking-[-0.01em] text-[#E8EDF0]">
+                        <h4 className="mt-2.5 text-sm font-semibold tracking-[-0.01em] text-foreground">
                           {deliverable.title}
                         </h4>
                         <p className="mt-2 text-[12px] leading-5 text-zinc-400">
@@ -723,7 +765,7 @@ export default function Home() {
                     ))}
                   </ol>
 
-                  <div className="flex flex-wrap gap-x-4 gap-y-2 border border-t-0 border-white/[0.08] bg-[#161C21] px-5 py-4">
+                  <div className="flex flex-wrap gap-x-4 gap-y-2 border border-t-0 border-hairline bg-surface px-5 py-4">
                     {DRONE_USES.map((use) => (
                       <span
                         key={use}
@@ -750,7 +792,7 @@ export default function Home() {
                     >
                       Proyectos
                     </p>
-                    <h3 className="mt-2 text-xl font-semibold tracking-[-0.01em] text-[#E8EDF0]">
+                    <h3 className="mt-2 text-xl font-semibold tracking-[-0.01em] text-foreground">
                       Experiencia desplegada en faena.
                     </h3>
                     <p className="mt-4 text-[13px] leading-6 text-zinc-400 sm:text-sm sm:leading-6">
@@ -764,10 +806,10 @@ export default function Home() {
                       <article
                         key={project.index}
                         data-reveal
-                        className="project-card group overflow-hidden border border-white/[0.08] bg-[#161C21]"
+                        className="project-card group overflow-hidden border border-hairline bg-surface"
                         style={{ transitionDelay: `${index * 70}ms` }}
                       >
-                        <div className="relative aspect-[16/9] overflow-hidden border-b border-white/[0.08] bg-[#0E1215]">
+                        <div className="relative aspect-[16/9] overflow-hidden border-b border-hairline bg-surface-deep">
                           <Image
                             src={project.image}
                             alt={project.alt}
@@ -776,7 +818,7 @@ export default function Home() {
                             className="project-image object-cover"
                           />
                           <span
-                            className="absolute left-4 top-4 border border-white/[0.14] bg-[#12161A]/80 px-2.5 py-1 text-[10px] uppercase tracking-[0.22em] text-zinc-200 backdrop-blur-sm"
+                            className="absolute left-4 top-4 border border-hairline-badge bg-surface-80 px-2.5 py-1 text-[10px] uppercase tracking-[0.22em] text-zinc-200 backdrop-blur-sm"
                             style={monoStyle}
                           >
                             Caso {project.index}
@@ -789,7 +831,7 @@ export default function Home() {
                           >
                             {project.location}
                           </p>
-                          <h4 className="mt-2 text-lg font-semibold tracking-[-0.01em] text-[#E8EDF0]">
+                          <h4 className="mt-2 text-lg font-semibold tracking-[-0.01em] text-foreground">
                             {project.client}
                           </h4>
                           <p className="mt-2 text-[13px] font-medium leading-6 text-zinc-300">
@@ -799,12 +841,12 @@ export default function Home() {
                             {project.detail}
                           </p>
                           <p
-                            className="mt-4 border-t border-white/[0.08] pt-3 text-[10px] uppercase tracking-[0.24em] text-zinc-500"
+                            className="mt-4 border-t border-hairline pt-3 text-[10px] uppercase tracking-[0.24em] text-zinc-500"
                             style={monoStyle}
                           >
                             <span
                               aria-hidden="true"
-                              className="mr-2 inline-block h-1 w-1 align-middle bg-[#82DF26]"
+                              className="mr-2 inline-block h-1 w-1 align-middle bg-accent-lime"
                             />
                             {project.sector}
                           </p>
@@ -830,17 +872,17 @@ export default function Home() {
                     >
                       Especificaciones
                     </p>
-                    <h3 className="mt-2 text-xl font-semibold tracking-[-0.01em] text-[#E8EDF0]">
+                    <h3 className="mt-2 text-xl font-semibold tracking-[-0.01em] text-foreground">
                       Ficha técnica de hardware y capacidades.
                     </h3>
                   </div>
 
                   <dl
-                    className="mt-6 grid gap-px overflow-hidden border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2"
+                    className="mt-6 grid gap-px overflow-hidden border border-hairline bg-hairline sm:grid-cols-2"
                     data-reveal
                   >
                     {SPEC_CELLS.map((cell) => (
-                      <div key={cell.label} className="flex flex-col bg-[#161C21] p-5">
+                      <div key={cell.label} className="flex flex-col bg-surface p-5">
                         <div className="flex items-center justify-between gap-3">
                           <dt
                             className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-zinc-500"
@@ -848,7 +890,7 @@ export default function Home() {
                           >
                             <span
                               aria-hidden="true"
-                              className="h-1 w-1 shrink-0 bg-[#82DF26]"
+                              className="h-1 w-1 shrink-0 bg-accent-lime"
                             />
                             {cell.label}
                           </dt>
@@ -859,10 +901,10 @@ export default function Home() {
                             {cell.code}
                           </span>
                         </div>
-                        <dd className="mt-3 text-lg font-semibold leading-snug tracking-[-0.01em] text-[#E8EDF0]">
+                        <dd className="mt-3 text-lg font-semibold leading-snug tracking-[-0.01em] text-foreground">
                           {cell.value}
                         </dd>
-                        <dd className="mt-3 border-t border-white/[0.08] pt-3 text-[12px] leading-5 text-zinc-400">
+                        <dd className="mt-3 border-t border-hairline pt-3 text-[12px] leading-5 text-zinc-400">
                           {cell.detail}
                         </dd>
                       </div>
@@ -883,7 +925,7 @@ export default function Home() {
                       Cap. 04 / 04
                     </span>
                   </div>
-                  <h2 className="mt-5 text-3xl font-semibold leading-tight tracking-[-0.02em] text-[#E8EDF0] text-balance sm:text-[2.35rem]">
+                  <h2 className="mt-5 text-3xl font-semibold leading-tight tracking-[-0.02em] text-foreground text-balance sm:text-[2.35rem]">
                     Dos sedes, presencia de Biobío al norte grande.
                   </h2>
                   <p className="mt-5 text-sm leading-6 text-zinc-400 sm:text-base sm:leading-7">
@@ -894,11 +936,11 @@ export default function Home() {
 
                 <div id="cobertura" className="scroll-mt-28">
                   <div
-                    className="mt-8 grid gap-px overflow-hidden border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2"
+                    className="mt-8 grid gap-px overflow-hidden border border-hairline bg-hairline sm:grid-cols-2"
                     data-reveal
                   >
                     {OFFICES.map((office) => (
-                      <div key={office.index} className="bg-[#161C21] p-5">
+                      <div key={office.index} className="bg-surface p-5">
                         <div className="flex items-center justify-between gap-4">
                           <p
                             className="text-[10px] uppercase tracking-[0.24em] text-zinc-500"
@@ -913,7 +955,7 @@ export default function Home() {
                             {office.index}
                           </span>
                         </div>
-                        <h3 className="mt-3 text-xl font-semibold tracking-[-0.02em] text-[#E8EDF0]">
+                        <h3 className="mt-3 text-xl font-semibold tracking-[-0.02em] text-foreground">
                           {office.city}
                         </h3>
                         <address className="mt-3 not-italic">
@@ -936,7 +978,7 @@ export default function Home() {
                 </div>
 
                 <div
-                  className="mt-8 border border-white/[0.08] bg-[#161C21]/90 p-5 sm:p-6"
+                  className="mt-8 border border-hairline bg-surface-90 p-5 sm:p-6"
                   data-reveal
                 >
                   <p
@@ -945,7 +987,7 @@ export default function Home() {
                   >
                     Contacto directo
                   </p>
-                  <h3 className="mt-3 text-2xl font-semibold leading-tight tracking-[-0.02em] text-[#E8EDF0]">
+                  <h3 className="mt-3 text-2xl font-semibold leading-tight tracking-[-0.02em] text-foreground">
                     Conversemos tu próximo proyecto.
                   </h3>
                   <p className="mt-3 text-[13px] leading-6 text-zinc-400 sm:text-sm sm:leading-6">
@@ -964,7 +1006,7 @@ export default function Home() {
                       <dd className="mt-1.5">
                         <a
                           href="mailto:contacto@quinsac.cl"
-                          className={`text-base font-medium text-zinc-100 underline decoration-white/[0.18] underline-offset-4 transition-colors duration-150 hover:text-[#82DF26] hover:decoration-[#82DF26] sm:text-lg ${focusRing}`}
+                          className={`text-base font-medium text-zinc-100 underline decoration-hairline-subtle underline-offset-4 transition-colors duration-150 hover:text-accent-text hover:decoration-accent-text sm:text-lg ${focusRing}`}
                         >
                           contacto@quinsac.cl
                         </a>
@@ -981,7 +1023,7 @@ export default function Home() {
                       <dd className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-sm text-zinc-300">
                         <a
                           href="tel:96950030"
-                          className={`transition-colors duration-150 hover:text-[#E8EDF0] ${focusRing}`}
+                          className={`transition-colors duration-150 hover:text-foreground ${focusRing}`}
                         >
                           9695 0030
                         </a>
@@ -990,7 +1032,7 @@ export default function Home() {
                         </span>
                         <a
                           href="tel:71382007"
-                          className={`transition-colors duration-150 hover:text-[#E8EDF0] ${focusRing}`}
+                          className={`transition-colors duration-150 hover:text-foreground ${focusRing}`}
                         >
                           7138 2007
                         </a>
@@ -1009,7 +1051,7 @@ export default function Home() {
                           href="https://www.quinsac.cl"
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={`text-sm text-zinc-300 transition-colors duration-150 hover:text-[#E8EDF0] ${focusRing}`}
+                          className={`text-sm text-zinc-300 transition-colors duration-150 hover:text-foreground ${focusRing}`}
                         >
                           www.quinsac.cl
                         </a>
@@ -1019,7 +1061,7 @@ export default function Home() {
 
                   <a
                     href="mailto:contacto@quinsac.cl?subject=Cotizaci%C3%B3n%20de%20proyecto%20-%20Quinsac"
-                    className={`pressable mt-7 flex h-12 items-center justify-center gap-3 bg-[#82DF26] px-5 text-[12px] font-semibold uppercase tracking-[0.2em] text-[#12161A] hover:bg-[#93ef3a] ${focusRing}`}
+                    className={`pressable mt-7 flex h-12 items-center justify-center gap-3 bg-accent-lime px-5 text-[12px] font-semibold uppercase tracking-[0.2em] text-accent-ink hover:bg-accent-lime-hover ${focusRing}`}
                     style={monoStyle}
                   >
                     Cotizar proyecto
@@ -1035,10 +1077,10 @@ export default function Home() {
               </article>
             </div>
 
-            {/* Columna derecha sticky: registro aéreo con dron */}
+            {/* Columna del registro aéreo: se mantiene sticky y se invierte en 02 · Operación */}
             <ScrollFrameStage
               id="registro-visual"
-              className="order-1 lg:order-2 lg:col-span-7"
+              className="stage-visual-panel order-1 lg:col-span-7"
             />
           </div>
         </section>
@@ -1046,7 +1088,7 @@ export default function Home() {
         {/* Franja compacta de especificaciones y capacidades */}
         <section
           aria-label="Franja de especificaciones y capacidades"
-          className="border-b border-white/[0.08] bg-[#12161A]"
+          className="border-b border-hairline bg-background"
         >
           <div className="mx-auto w-full max-w-[1440px] px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
             <div
@@ -1075,11 +1117,11 @@ export default function Home() {
             </div>
 
             <dl
-              className="mt-5 grid grid-cols-2 gap-px overflow-hidden border border-white/[0.08] bg-white/[0.08] md:grid-cols-3 lg:grid-cols-6"
+              className="mt-5 grid grid-cols-2 gap-px overflow-hidden border border-hairline bg-hairline md:grid-cols-3 lg:grid-cols-6"
               data-reveal
             >
               {SPEC_CELLS.map((cell) => (
-                <div key={cell.label} className="bg-[#161C21] px-4 py-4">
+                <div key={cell.label} className="bg-surface px-4 py-4">
                   <dt
                     className="text-[9px] uppercase leading-4 tracking-[0.2em] text-zinc-500"
                     style={monoStyle}
@@ -1102,14 +1144,14 @@ export default function Home() {
         <section
           id="cierre"
           aria-labelledby="cierre-titulo"
-          className="relative overflow-hidden border-b border-white/[0.08] bg-[#12161A]"
+          className="relative overflow-hidden border-b border-hairline bg-background"
         >
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                "radial-gradient(ellipse 55% 80% at 92% 100%, rgba(30, 92, 55, 0.3) 0%, rgba(30, 92, 55, 0.08) 45%, rgba(18, 22, 26, 0) 72%)",
+                "radial-gradient(ellipse 55% 80% at 92% 100%, var(--hero-glow-close) 0%, var(--hero-glow-mid) 45%, var(--glow-transparent) 72%)",
             }}
           />
           <div className="relative mx-auto grid w-full max-w-[1440px] gap-10 px-5 py-16 sm:px-8 lg:grid-cols-12 lg:items-end lg:gap-8 lg:px-10 lg:py-24">
@@ -1117,7 +1159,7 @@ export default function Home() {
               <SectionEyebrow>Cierre · Siguiente capítulo</SectionEyebrow>
               <h2
                 id="cierre-titulo"
-                className="mt-5 max-w-2xl text-3xl font-semibold leading-tight tracking-[-0.02em] text-[#E8EDF0] text-balance sm:text-4xl"
+                className="mt-5 max-w-2xl text-3xl font-semibold leading-tight tracking-[-0.02em] text-foreground text-balance sm:text-4xl"
               >
                 ¿Listo para el siguiente capítulo de tu operación?
               </h2>
@@ -1134,22 +1176,22 @@ export default function Home() {
             >
               <a
                 href="mailto:contacto@quinsac.cl?subject=Cotizaci%C3%B3n%20de%20proyecto%20-%20Quinsac"
-                className={`pressable flex h-12 items-center justify-center gap-3 bg-[#82DF26] px-5 text-[12px] font-semibold uppercase tracking-[0.2em] text-[#12161A] hover:bg-[#93ef3a] ${focusRing}`}
+                className={`pressable flex h-12 items-center justify-center gap-3 bg-accent-lime px-5 text-[12px] font-semibold uppercase tracking-[0.2em] text-accent-ink hover:bg-accent-lime-hover ${focusRing}`}
                 style={monoStyle}
               >
                 Cotizar proyecto
                 <span aria-hidden="true">↗</span>
               </a>
-              <div className="mt-3 grid gap-px overflow-hidden border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2">
+              <div className="mt-3 grid gap-px overflow-hidden border border-hairline bg-hairline sm:grid-cols-2">
                 <a
                   href="mailto:contacto@quinsac.cl"
-                  className={`bg-[#161C21] px-4 py-3 text-sm text-zinc-300 transition-colors duration-150 hover:text-[#82DF26] ${focusRing}`}
+                  className={`bg-surface px-4 py-3 text-sm text-zinc-300 transition-colors duration-150 hover:text-accent-text ${focusRing}`}
                 >
                   contacto@quinsac.cl
                 </a>
                 <a
                   href="tel:96950030"
-                  className={`bg-[#161C21] px-4 py-3 text-sm text-zinc-300 transition-colors duration-150 hover:text-[#E8EDF0] ${focusRing}`}
+                  className={`bg-surface px-4 py-3 text-sm text-zinc-300 transition-colors duration-150 hover:text-foreground ${focusRing}`}
                   style={monoStyle}
                 >
                   9695 0030

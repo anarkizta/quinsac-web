@@ -4,16 +4,25 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 /** Fotogramas por secuencia: frame_001.webp … frame_096.webp */
 const FRAME_COUNT = 96;
-/** Scrub completo de ensamble (001..096): 0 → 0.47 del scroll. */
-const ENSAMBLE_END = 0.47;
-/** Fin del relevo breve sobre #12161A (0.47 → 0.53); después arranca operación. */
-const RELEVO_END = 0.53;
+/** Scrub completo de ensamble (001..096): 0 → 0.46 del scroll. */
+const ENSAMBLE_END = 0.46;
+/** Fin del relevo breve (0.46 → 0.54); después arranca el scrub de operación. */
+const RELEVO_END = 0.54;
 /** Fotograma fijo usado cuando el usuario prefiere movimiento reducido. */
 const STATIC_FRAME_INDEX = 47;
 /** Límite de descargas simultáneas para no saturar red ni hilo principal. */
 const MAX_CONCURRENT_LOADS = 6;
 /** Constante de suavizado del scrub (ms): menor = respuesta más inmediata. */
-const SCRUB_TIME_CONSTANT_MS = 90;
+const SCRUB_TIME_CONSTANT_MS = 80;
+/** Umbral de asentamiento para detener el rAF con una parada limpia. */
+const SCRUB_SETTLE_EPSILON = 0.00035;
+/** Margen de encaje del cuadro para que la micro cámara nunca recorte el dron. */
+const SAFE_CONTAIN = 0.94;
+/** Fracción mínima del frame siguiente para superponerlo con blending continuo. */
+const BLEND_FRACTION_THRESHOLD = 0.05;
+/** Decodificación explícita escalonada para evitar tirones al iniciar el scroll. */
+const MAX_CONCURRENT_DECODES = 2;
+const DECODE_STAGGER_MS = 12;
 
 const SEQUENCES = ["ensamble", "operacion"] as const;
 type SequenceId = (typeof SEQUENCES)[number];
@@ -24,16 +33,35 @@ interface SequenceStore {
   unavailable: boolean;
 }
 
+interface StageTransition {
+  fromSequence: SequenceId;
+  fromIndex: number;
+  toSequence: SequenceId;
+  toIndex: number;
+  /** Mezcla del cross-dissolve (0 → 1, con easing). */
+  mix: number;
+  /** Avance amortiguado del desplazamiento horizontal (0 → 1). */
+  shift: number;
+}
+
 interface StageSample {
   phase: Phase;
-  /** Secuencia activa en este punto del scroll. */
+  /** Secuencia activa en este punto del scroll (foco de precarga). */
   sequence: SequenceId;
-  /** Índice 0..95 dentro de la secuencia activa. */
+  /** Índice 0..95 dentro de la secuencia activa (entero redondeado para HUD/foco). */
   index: number;
-  /** Opacidad del fotograma sobre el fondo #12161A (1 fuera del relevo). */
-  alpha: number;
-  /** Avance propio de la secuencia activa (0 → 1) durante su tramo de scroll. */
+  /** Índice continuo 0..95 usado para el frame-blending del scrub. */
+  floatIndex: number;
+  /** Avance mostrado por el indicador (0 → 1). */
   sequenceProgress: number;
+  /** Datos del relevo cuando phase === "relevo". */
+  transition: StageTransition | null;
+}
+
+interface CameraMotion {
+  zoom: number;
+  panX: number;
+  panY: number;
 }
 
 interface PreloadTask {
@@ -43,25 +71,16 @@ interface PreloadTask {
   order: number;
 }
 
+interface DecodeTask {
+  image: HTMLImageElement;
+  settle: (loaded: boolean) => void;
+}
+
 const MONO_FONT =
   "var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 const CANVAS_MONO_FONT =
   "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 const monoStyle: CSSProperties = { fontFamily: MONO_FONT };
-
-const PHASE_TITLE: Record<Phase, string> = {
-  ensamble: "01 · Ensamble",
-  relevo: "Relevo visual",
-  operacion: "02 · Operación",
-  estatico: "Encuadre estático",
-};
-
-const PHASE_SHORT: Record<Phase, string> = {
-  ensamble: "Ensamble",
-  relevo: "Relevo",
-  operacion: "Operación",
-  estatico: "Estático",
-};
 
 const frameFile = (sequence: SequenceId, index: number) =>
   `/frames/${sequence}/frame_${String(index + 1).padStart(3, "0")}.webp`;
@@ -74,6 +93,38 @@ const clamp = (value: number, min: number, max: number) =>
 /** Curva del relevo: arranque y cierre suaves, sin cortes en los extremos. */
 const easeInOutCubic = (value: number) =>
   value < 0.5 ? 4 * value * value * value : 1 - Math.pow(-2 * value + 2, 3) / 2;
+
+/** Curva de asentamiento para el desplazamiento horizontal del relevo. */
+const easeOutCubic = (value: number) => 1 - Math.pow(1 - value, 3);
+
+/** Damping exponencial independiente de los FPS (lerp estable). */
+function dampProgress(
+  current: number,
+  target: number,
+  deltaMs: number,
+  timeConstantMs: number
+) {
+  if (deltaMs <= 0) return current;
+  const factor = 1 - Math.exp(-deltaMs / timeConstantMs);
+  return current + (target - current) * factor;
+}
+
+const CAMERA_NEUTRAL: CameraMotion = { zoom: 1, panX: 0, panY: 0 };
+
+/**
+ * Micro cámara muy contenida: dos ciclos lentos de zoom (1 → 1,012) y un paneo
+ * mínimo. El encaje deja margen para que el cuadro completo nunca se recorte.
+ */
+function cameraFor(progress: number, reducedMotion: boolean): CameraMotion {
+  if (reducedMotion) return CAMERA_NEUTRAL;
+
+  const p = clamp(progress, 0, 1);
+  return {
+    zoom: 1.006 + 0.006 * Math.sin(p * Math.PI * 4),
+    panX: Math.sin(p * Math.PI * 2) * 2.2,
+    panY: Math.cos(p * Math.PI * 2) * 1.4,
+  };
+}
 
 function createStore(): Record<SequenceId, SequenceStore> {
   return {
@@ -90,9 +141,9 @@ function createStore(): Record<SequenceId, SequenceStore> {
 
 /**
  * Traduce el progreso de scroll a una etapa visual:
- * 1. Ensamble (001..096) con su propio avance.
- * 2. Relevo breve sobre #12161A: fundido de salida y entrada sin mezclar ambas tomas.
- * 3. Operación (001..096) con su propio avance.
+ * 1. Ensamble (001..096) con su propio avance continuo.
+ * 2. Relevo 0.46 → 0.54: cross-dissolve centrado con viñeta suave.
+ * 3. Operación (001..096) con su propio avance continuo.
  */
 function sampleStage(progress: number, reducedMotion: boolean): StageSample {
   if (reducedMotion) {
@@ -100,8 +151,9 @@ function sampleStage(progress: number, reducedMotion: boolean): StageSample {
       phase: "estatico",
       sequence: "ensamble",
       index: STATIC_FRAME_INDEX,
-      alpha: 1,
+      floatIndex: STATIC_FRAME_INDEX,
       sequenceProgress: 0,
+      transition: null,
     };
   }
 
@@ -109,50 +161,51 @@ function sampleStage(progress: number, reducedMotion: boolean): StageSample {
 
   if (p <= ENSAMBLE_END) {
     const sequenceProgress = clamp(p / ENSAMBLE_END, 0, 1);
+    const floatIndex = sequenceProgress * (FRAME_COUNT - 1);
     return {
       phase: "ensamble",
       sequence: "ensamble",
-      index: Math.round(sequenceProgress * (FRAME_COUNT - 1)),
-      alpha: 1,
+      index: Math.round(floatIndex),
+      floatIndex,
       sequenceProgress,
+      transition: null,
     };
   }
 
   if (p < RELEVO_END) {
-    const half = (RELEVO_END - ENSAMBLE_END) / 2;
+    const raw = clamp((p - ENSAMBLE_END) / (RELEVO_END - ENSAMBLE_END), 0, 1);
+    const mix = easeInOutCubic(raw);
+    const shift = easeOutCubic(raw);
+    const enteringOperation = raw >= 0.5;
+    const floatIndex = enteringOperation ? 0 : FRAME_COUNT - 1;
 
-    if (p < ENSAMBLE_END + half) {
-      // Salida del ensamble: el último fotograma se funde hacia #12161A.
-      const fade = easeInOutCubic(clamp((p - ENSAMBLE_END) / half, 0, 1));
-      return {
-        phase: "relevo",
-        sequence: "ensamble",
-        index: FRAME_COUNT - 1,
-        alpha: 1 - fade,
-        sequenceProgress: 1,
-      };
-    }
-
-    // Entrada de operación: el primer fotograma emerge desde #12161A.
-    const fade = easeInOutCubic(
-      clamp((p - (ENSAMBLE_END + half)) / half, 0, 1)
-    );
     return {
       phase: "relevo",
-      sequence: "operacion",
-      index: 0,
-      alpha: fade,
-      sequenceProgress: 0,
+      sequence: enteringOperation ? "operacion" : "ensamble",
+      index: enteringOperation ? 0 : FRAME_COUNT - 1,
+      floatIndex,
+      // El indicador recorre 100% → 0% durante el relevo y conecta con 0% de operación.
+      sequenceProgress: 1 - mix,
+      transition: {
+        fromSequence: "ensamble",
+        fromIndex: FRAME_COUNT - 1,
+        toSequence: "operacion",
+        toIndex: 0,
+        mix,
+        shift,
+      },
     };
   }
 
   const sequenceProgress = clamp((p - RELEVO_END) / (1 - RELEVO_END), 0, 1);
+  const floatIndex = sequenceProgress * (FRAME_COUNT - 1);
   return {
     phase: "operacion",
     sequence: "operacion",
-    index: Math.round(sequenceProgress * (FRAME_COUNT - 1)),
-    alpha: 1,
+    index: Math.round(floatIndex),
+    floatIndex,
     sequenceProgress,
+    transition: null,
   };
 }
 
@@ -180,70 +233,207 @@ function resolveFrame(
   return null;
 }
 
-function paintBackdrop(ctx: CanvasRenderingContext2D, width: number, height: number) {
+interface CanvasPalette {
+  backdrop: string;
+  glow: string;
+  glowMid: string;
+  glowFade: string;
+  grid: string;
+  accent: string;
+  text: string;
+  muted: string;
+}
+
+const FALLBACK_CANVAS_PALETTE: CanvasPalette = {
+  backdrop: "#12161A",
+  glow: "rgba(30, 92, 55, 0.42)",
+  glowMid: "rgba(30, 92, 55, 0.14)",
+  glowFade: "rgba(30, 92, 55, 0)",
+  grid: "rgba(255, 255, 255, 0.08)",
+  accent: "#82DF26",
+  text: "#E8EDF0",
+  muted: "rgba(232, 237, 240, 0.62)",
+};
+
+/** Lee la paleta activa del canvas desde los tokens CSS del tema vigente. */
+function readCanvasPalette(): CanvasPalette {
+  const styles = window.getComputedStyle(document.documentElement);
+  const read = (name: string, fallback: string) =>
+    styles.getPropertyValue(name).trim() || fallback;
+
+  return {
+    backdrop: read("--canvas-backdrop", FALLBACK_CANVAS_PALETTE.backdrop),
+    glow: read("--canvas-glow", FALLBACK_CANVAS_PALETTE.glow),
+    glowMid: read("--canvas-glow-mid", FALLBACK_CANVAS_PALETTE.glowMid),
+    glowFade: read("--glow-transparent", FALLBACK_CANVAS_PALETTE.glowFade),
+    grid: read("--canvas-grid", FALLBACK_CANVAS_PALETTE.grid),
+    accent: read("--accent-lime", FALLBACK_CANVAS_PALETTE.accent),
+    text: read("--canvas-text", FALLBACK_CANVAS_PALETTE.text),
+    muted: read("--canvas-muted", FALLBACK_CANVAS_PALETTE.muted),
+  };
+}
+
+function paintBackdrop(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  palette: CanvasPalette = FALLBACK_CANVAS_PALETTE
+) {
   ctx.globalAlpha = 1;
-  ctx.fillStyle = "#12161A";
+  ctx.fillStyle = palette.backdrop;
   ctx.fillRect(0, 0, width, height);
 }
 
+interface FrameBlend {
+  base: HTMLImageElement;
+  next: HTMLImageElement | null;
+  fraction: number;
+}
+
 /**
- * Ajuste "contain": muestra el fotograma completo dentro del panel sin recortar
- * el dron. No aplica zoom durante el relevo, solo el fundido sobre #12161A.
+ * Resuelve el frame base y el siguiente para blending continuo. Si alguno de
+ * los dos aún no terminó de decodificarse, cae al frame cargado más cercano.
+ */
+function resolveBlendedFrame(
+  store: Record<SequenceId, SequenceStore>,
+  sequence: SequenceId,
+  floatIndex: number
+): FrameBlend | null {
+  const sequenceStore = store[sequence];
+  if (sequenceStore.unavailable) return null;
+
+  const maxIndex = FRAME_COUNT - 1;
+  const clamped = clamp(floatIndex, 0, maxIndex);
+  const lower = Math.min(maxIndex, Math.floor(clamped));
+  const upper = Math.min(maxIndex, lower + 1);
+  const fraction = upper === lower ? 0 : clamp(clamped - lower, 0, 1);
+  const baseExact = sequenceStore.frames[lower];
+  const nextExact = upper !== lower ? sequenceStore.frames[upper] : null;
+
+  if (baseExact) {
+    return {
+      base: baseExact,
+      next: nextExact && fraction > BLEND_FRACTION_THRESHOLD ? nextExact : null,
+      fraction,
+    };
+  }
+
+  if (nextExact) {
+    return { base: nextExact, next: null, fraction: 0 };
+  }
+
+  // Fallback explícito cuando ninguno de los dos frames exactos está decodificado.
+  const nearest = resolveFrame(store, sequence, Math.round(clamped));
+  return nearest ? { base: nearest, next: null, fraction: 0 } : null;
+}
+
+/**
+ * Ajuste "contain" con margen seguro para la micro cámara: muestra el fotograma
+ * completo dentro del panel sin recortar el dron.
  */
 function drawContain(
   ctx: CanvasRenderingContext2D,
   image: HTMLImageElement,
   width: number,
-  height: number
+  height: number,
+  camera: CameraMotion = CAMERA_NEUTRAL
 ) {
   const { naturalWidth, naturalHeight } = image;
   if (naturalWidth === 0 || naturalHeight === 0) return;
 
-  // Encaje completo del fotograma: evita recortes del dron y escala progresiva.
-  const scale = Math.min(width / naturalWidth, height / naturalHeight);
-  const drawWidth = naturalWidth * scale;
-  const drawHeight = naturalHeight * scale;
+  // Encaje completo con 6% de margen total: absorbe zoom y paneo mínimos.
+  const scale = Math.min(width / naturalWidth, height / naturalHeight) * SAFE_CONTAIN;
+  const zoom = clamp(camera.zoom, 1, 1.012);
+  const drawWidth = naturalWidth * scale * zoom;
+  const drawHeight = naturalHeight * scale * zoom;
+  const x = (width - drawWidth) / 2 + camera.panX;
+  const y = (height - drawHeight) / 2 + camera.panY;
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(
-    image,
-    (width - drawWidth) / 2,
-    (height - drawHeight) / 2,
-    drawWidth,
-    drawHeight
-  );
+  ctx.drawImage(image, x, y, drawWidth, drawHeight);
 }
 
-function paintSingle(
+/**
+ * Frame-blending continuo: dibuja el frame base y, si la fracción decimal
+ * supera 0.05, superpone el siguiente con globalAlpha = fracción.
+ */
+function paintFrame(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  frame: FrameBlend,
   width: number,
-  height: number
+  height: number,
+  camera: CameraMotion = CAMERA_NEUTRAL,
+  palette: CanvasPalette = FALLBACK_CANVAS_PALETTE
 ) {
   ctx.save();
-  paintBackdrop(ctx, width, height);
+  paintBackdrop(ctx, width, height, palette);
   ctx.globalAlpha = 1;
-  drawContain(ctx, image, width, height);
+  drawContain(ctx, frame.base, width, height, camera);
+
+  if (frame.next && frame.fraction > BLEND_FRACTION_THRESHOLD) {
+    ctx.save();
+    ctx.globalAlpha = clamp(frame.fraction, 0, 1);
+    drawContain(ctx, frame.next, width, height, camera);
+    ctx.restore();
+  }
   ctx.restore();
 }
 
 /**
- * Relevo limpio sobre #12161A: un solo fotograma con globalAlpha, sin mezclar
- * ensamble y operación en el mismo cuadro. En alpha 0 solo se ve el fondo.
+ * Relevo 01 Ensamble → 02 Operación: cross-dissolve centrado del dron con una
+ * viñeta suave hacia el fondo. El desplazamiento espacial vive en el HUD y en
+ * el marco editorial, nunca sobre el chasis del dron en el canvas.
  */
-function paintFadeOnBackdrop(
+function paintRelevo(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
-  alpha: number,
+  fromImage: HTMLImageElement | null,
+  toImage: HTMLImageElement | null,
+  transition: StageTransition,
   width: number,
-  height: number
+  height: number,
+  camera: CameraMotion,
+  palette: CanvasPalette = FALLBACK_CANVAS_PALETTE
 ) {
   ctx.save();
-  paintBackdrop(ctx, width, height);
-  ctx.globalAlpha = clamp(alpha, 0, 1);
-  drawContain(ctx, image, width, height);
-  ctx.globalAlpha = 1;
+  paintBackdrop(ctx, width, height, palette);
+
+  const mix = clamp(transition.mix, 0, 1);
+
+  if (fromImage) {
+    ctx.save();
+    // Si la entrante ya está lista, el dissolve clásico la superpone con alpha = mix.
+    ctx.globalAlpha = toImage ? 1 : 1 - mix;
+    drawContain(ctx, fromImage, width, height, camera);
+    ctx.restore();
+  }
+
+  if (toImage) {
+    ctx.save();
+    ctx.globalAlpha = mix;
+    drawContain(ctx, toImage, width, height, camera);
+    ctx.restore();
+  }
+
+  // Viñeta suave hacia el fondo (#12161A en oscuro) que acompaña el relevo.
+  const vignetteStrength = Math.sin(Math.PI * mix);
+  if (vignetteStrength > 0.002) {
+    const cx = width / 2;
+    const cy = height / 2;
+    const inner = Math.min(width, height) * 0.34;
+    const outer = Math.max(width, height) * 0.78;
+    const vignette = ctx.createRadialGradient(cx, cy, inner, cx, cy, outer);
+    vignette.addColorStop(0, palette.glowFade);
+    vignette.addColorStop(0.55, palette.glowFade);
+    vignette.addColorStop(1, palette.backdrop);
+
+    ctx.save();
+    ctx.globalAlpha = clamp(vignetteStrength * 0.9, 0, 1);
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 
@@ -253,10 +443,11 @@ function paintPlaceholder(
   width: number,
   height: number,
   title: string,
-  subtitle: string
+  subtitle: string,
+  palette: CanvasPalette = FALLBACK_CANVAS_PALETTE
 ) {
   ctx.save();
-  paintBackdrop(ctx, width, height);
+  paintBackdrop(ctx, width, height, palette);
 
   const radius = Math.max(width, height) * 0.65;
   const glow = ctx.createRadialGradient(
@@ -267,14 +458,14 @@ function paintPlaceholder(
     height * 0.46,
     radius
   );
-  glow.addColorStop(0, "rgba(30, 92, 55, 0.42)");
-  glow.addColorStop(0.45, "rgba(30, 92, 55, 0.14)");
-  glow.addColorStop(1, "rgba(30, 92, 55, 0)");
+  glow.addColorStop(0, palette.glow);
+  glow.addColorStop(0.45, palette.glowMid);
+  glow.addColorStop(1, palette.glowFade);
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
 
   const step = 72;
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+  ctx.strokeStyle = palette.grid;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let x = 0.5; x < width; x += step) {
@@ -297,15 +488,15 @@ function paintPlaceholder(
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#82DF26";
+  ctx.fillStyle = palette.accent;
   ctx.fillRect(width / 2 - 14, height / 2 - 34, 28, 2);
 
   const titleSize = width < 640 ? 13 : 16;
-  ctx.fillStyle = "#E8EDF0";
+  ctx.fillStyle = palette.text;
   ctx.font = `600 ${titleSize}px ${CANVAS_MONO_FONT}`;
   ctx.fillText(title, width / 2, height / 2 - 10);
 
-  ctx.fillStyle = "rgba(232, 237, 240, 0.62)";
+  ctx.fillStyle = palette.muted;
   ctx.font = `400 ${Math.max(10, titleSize - 4)}px ${CANVAS_MONO_FONT}`;
   ctx.fillText(subtitle, width / 2, height / 2 + 16);
   ctx.restore();
@@ -326,9 +517,7 @@ export default function ScrollFrameStage({
 }: ScrollFrameStageProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const sceneLabelRef = useRef<HTMLParagraphElement>(null);
   const frameLabelRef = useRef<HTMLParagraphElement>(null);
-  const phaseLabelRef = useRef<HTMLSpanElement>(null);
   const percentLabelRef = useRef<HTMLSpanElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
 
@@ -362,6 +551,36 @@ export default function ScrollFrameStage({
     let displayedProgress = 0;
     let lastFrameTime = 0;
     let hasSize = false;
+    const stageRoot = section.closest<HTMLElement>("[data-stage-scroll]");
+    type StageLayoutState = "ensamble" | "operacion" | "estatico";
+
+    // Relevo en 3 tiempos acoplado a la velocidad de scroll: salida 156ms → viaje FLIP 480ms → entrada 380ms.
+    const LAYOUT_EXIT_MS = 156;
+    const LAYOUT_TRAVEL_MS = 480;
+    const LAYOUT_ENTER_MS = 380;
+    const LAYOUT_ENTER_STAGGER_MS = 96;
+
+    let layoutState: StageLayoutState | "" = "";
+    let layoutTarget: StageLayoutState | null = null;
+    let layoutTimers: number[] = [];
+    let layoutAnimation: Animation | null = null;
+    let sweepActive = false;
+    let lastSweepX = "";
+    let lastSweepOpacity = "";
+    let lastScrollY = window.scrollY;
+    let lastScrollTime = performance.now();
+    let scrollVelocity = 0;
+    let palette = readCanvasPalette();
+
+    // El canvas no hereda clases Tailwind: al cambiar data-theme se relee la paleta y se repinta.
+    const themeObserver = new MutationObserver(() => {
+      palette = readCanvasPalette();
+      paint();
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
 
     const applyCanvasSize = () => {
       const width = Math.max(1, canvas.clientWidth);
@@ -383,16 +602,237 @@ export default function ScrollFrameStage({
       ctx.imageSmoothingQuality = "high";
     };
 
+    const clearLayoutTimers = () => {
+      for (const timerId of layoutTimers) window.clearTimeout(timerId);
+      layoutTimers = [];
+    };
+
+    /** Escala 1→0.68 según velocidad de scroll (px/ms) para no encolar el relevo. */
+    const getTransitionPace = () =>
+      clamp(1 - Math.max(0, scrollVelocity - 0.35) * 0.14, 0.68, 1);
+
+    const cancelLayoutAnimation = () => {
+      if (!layoutAnimation) return;
+      layoutAnimation.cancel();
+      layoutAnimation = null;
+    };
+
+    const clearLayoutHints = () => {
+      if (!stageRoot) return;
+      delete stageRoot.dataset.stageTransition;
+      cancelLayoutAnimation();
+      stageRoot.style.removeProperty("--stage-pace");
+      stageRoot.style.removeProperty("--stage-exit-x");
+      stageRoot.style.removeProperty("--stage-enter-x");
+    };
+
+    const applyStageLayout = (next: StageLayoutState) => {
+      layoutState = next;
+      if (stageRoot) stageRoot.dataset.stageState = next;
+    };
+
+    /** Asienta el relevo si cambia el viewport/zoom a mitad de camino: sin transforms colgados. */
+    const settleLayoutTransition = () => {
+      if (!stageRoot) return;
+      const pending =
+        layoutTarget !== null ||
+        Boolean(stageRoot.dataset.stageTransition) ||
+        layoutAnimation !== null;
+      if (!pending) return;
+      clearLayoutTimers();
+      cancelLayoutAnimation();
+      if (layoutTarget) applyStageLayout(layoutTarget);
+      layoutTarget = null;
+      clearLayoutHints();
+    };
+
+    const beginLayoutTransition = (next: StageLayoutState) => {
+      if (!stageRoot) {
+        applyStageLayout(next);
+        return;
+      }
+
+      const root = stageRoot;
+      clearLayoutTimers();
+      cancelLayoutAnimation();
+
+      const forward = layoutState === "ensamble" && next === "operacion";
+      const reverse = layoutState === "operacion" && next === "ensamble";
+      const desktop = window.matchMedia("(min-width: 1024px)").matches;
+
+      // Arranque inicial, móvil o paso a/desde movimiento reducido: cambio directo, sin relevo animado.
+      if (!forward && !reverse) {
+        layoutTarget = null;
+        clearLayoutHints();
+        applyStageLayout(next);
+        return;
+      }
+
+      if (!desktop) {
+        layoutTarget = null;
+        clearLayoutHints();
+        applyStageLayout(next);
+        return;
+      }
+
+      const pace = getTransitionPace();
+      const exitMs = Math.round(LAYOUT_EXIT_MS * pace);
+      const travelMs = Math.round(LAYOUT_TRAVEL_MS * pace);
+      const enterMs = Math.round(LAYOUT_ENTER_MS * pace);
+      const staggerMs = Math.round(LAYOUT_ENTER_STAGGER_MS * pace);
+
+      layoutTarget = next;
+      root.style.setProperty("--stage-pace", pace.toFixed(3));
+      root.style.setProperty("--stage-exit-x", forward ? "-12px" : "12px");
+      root.style.setProperty("--stage-enter-x", forward ? "16px" : "-16px");
+      root.dataset.stageTransition = "exit";
+
+      const schedule = (delay: number, run: () => void) => {
+        const timerId = window.setTimeout(() => {
+          layoutTimers = layoutTimers.filter((id) => id !== timerId);
+          if (cancelled) return;
+          run();
+        }, delay);
+        layoutTimers.push(timerId);
+      };
+
+      // Salida terminada: el orden se invierte y el visor viaja con FLIP (movimiento en pantalla: ease-in-out).
+      schedule(exitMs, () => {
+        const panel = root.querySelector<HTMLElement>(".stage-visual-panel");
+        const beforeLeft = panel ? panel.getBoundingClientRect().left : null;
+
+        applyStageLayout(next);
+        root.dataset.stageTransition = "travel";
+
+        if (
+          !panel ||
+          beforeLeft === null ||
+          typeof panel.animate !== "function" ||
+          !window.matchMedia("(min-width: 1024px)").matches ||
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+          return;
+        }
+
+        const deltaX = beforeLeft - panel.getBoundingClientRect().left;
+        if (Math.abs(deltaX) < 0.5) return;
+
+        const animation = panel.animate(
+          [
+            { transform: `translate3d(${deltaX.toFixed(2)}px, 0, 0)` },
+            { transform: "translate3d(0, 0, 0)" },
+          ],
+          {
+            duration: travelMs,
+            easing: "cubic-bezier(0.65, 0, 0.35, 1)",
+          }
+        );
+        layoutAnimation = animation;
+        animation.onfinish = () => {
+          if (layoutAnimation === animation) layoutAnimation = null;
+        };
+        animation.oncancel = () => {
+          if (layoutAnimation === animation) layoutAnimation = null;
+        };
+      });
+
+      // El visor se asentó en su nueva columna; la editorial entra por bloques.
+      schedule(exitMs + travelMs, () => {
+        root.dataset.stageTransition = "enter";
+      });
+
+      // Entrada escalonada terminada: se limpian pistas y estilos temporales.
+      schedule(exitMs + travelMs + enterMs + staggerMs, () => {
+        delete root.dataset.stageTransition;
+        cancelLayoutAnimation();
+        root.style.removeProperty("--stage-pace");
+        root.style.removeProperty("--stage-exit-x");
+        root.style.removeProperty("--stage-enter-x");
+        layoutTarget = null;
+      });
+    };
+
+    const syncStageLayoutState = (sample: StageSample) => {
+      if (!stageRoot) return;
+
+      const transitionMix =
+        sample.phase === "relevo" && sample.transition ? sample.transition.mix : null;
+      const operation =
+        sample.phase === "operacion" ||
+        (transitionMix !== null &&
+          (layoutState === "operacion" ? transitionMix > 0.42 : transitionMix >= 0.58));
+      const next: StageLayoutState = reducedMotion
+        ? "estatico"
+        : operation
+          ? "operacion"
+          : "ensamble";
+
+      if (reducedMotion) {
+        if (layoutState !== next || layoutTarget !== null) {
+          clearLayoutTimers();
+          layoutTarget = null;
+          clearLayoutHints();
+          applyStageLayout(next);
+        } else if (stageRoot.dataset.stageTransition) {
+          clearLayoutHints();
+        }
+        return;
+      }
+
+      if (next === layoutState) {
+        // El scroll volvió al estado original antes de terminar: se cancela el relevo pendiente.
+        if (layoutTarget !== null && layoutTarget !== next) {
+          clearLayoutTimers();
+          layoutTarget = null;
+          clearLayoutHints();
+        }
+        return;
+      }
+
+      if (next === layoutTarget) return;
+      beginLayoutTransition(next);
+    };
+
+    // Barrido direccional: la línea recorre el marco de izquierda a derecha durante el relevo.
+    const syncSweep = (sample: StageSample) => {
+      if (!stageRoot) return;
+      const mix =
+        sample.phase === "relevo" && sample.transition
+          ? clamp(sample.transition.mix, 0, 1)
+          : null;
+
+      if (mix === null) {
+        if (!sweepActive) return;
+        sweepActive = false;
+        stageRoot.style.setProperty("--stage-sweep-x", "-100%");
+        stageRoot.style.setProperty("--stage-sweep-opacity", "0");
+        lastSweepX = "";
+        lastSweepOpacity = "";
+        return;
+      }
+
+      sweepActive = true;
+      const sweepX = `${(-100 + mix * 200).toFixed(2)}%`;
+      const sweepOpacity = (Math.sin(Math.PI * mix) * 0.85).toFixed(3);
+
+      if (sweepX !== lastSweepX) {
+        stageRoot.style.setProperty("--stage-sweep-x", sweepX);
+        lastSweepX = sweepX;
+      }
+      if (sweepOpacity !== lastSweepOpacity) {
+        stageRoot.style.setProperty("--stage-sweep-opacity", sweepOpacity);
+        lastSweepOpacity = sweepOpacity;
+      }
+    };
+
     const syncHud = (sample: StageSample, hasPixels: boolean) => {
-      setText(sceneLabelRef.current, PHASE_TITLE[sample.phase]);
-      setText(phaseLabelRef.current, PHASE_SHORT[sample.phase]);
+      const isStatic = sample.phase === "estatico";
 
       const frameText = hasPixels
         ? `F ${padIndex(sample.index + 1)} / ${padIndex(FRAME_COUNT)}`
         : `F --- / ${padIndex(FRAME_COUNT)}`;
       setText(frameLabelRef.current, frameText);
 
-      const isStatic = sample.phase === "estatico";
       const sequenceProgress = isStatic ? 0 : sample.sequenceProgress;
       const percentText = isStatic
         ? "FIJO"
@@ -407,7 +847,14 @@ export default function ScrollFrameStage({
       section.dataset.sequence = sample.sequence;
       section.dataset.frame = padIndex(sample.index + 1);
       section.dataset.sequenceProgress = sequenceProgress.toFixed(3);
+      section.dataset.transition = sample.transition
+        ? sample.transition.mix.toFixed(3)
+        : sample.phase === "operacion"
+          ? "1"
+          : "0";
       section.dataset.reducedMotion = String(reducedMotion);
+      syncStageLayoutState(sample);
+      syncSweep(sample);
     };
 
     const paint = () => {
@@ -416,12 +863,20 @@ export default function ScrollFrameStage({
       if (width <= 0 || height <= 0) return;
 
       const sample = sampleStage(displayedProgress, reducedMotion);
-      const image = resolveFrame(store, sample.sequence, sample.index);
+      const camera = cameraFor(displayedProgress, reducedMotion);
       const bothUnavailable = store.ensamble.unavailable && store.operacion.unavailable;
 
       if (sample.phase === "estatico") {
+        const image = resolveFrame(store, sample.sequence, sample.index);
         if (image) {
-          paintSingle(ctx, image, width, height);
+          paintFrame(
+            ctx,
+            { base: image, next: null, fraction: 0 },
+            width,
+            height,
+            CAMERA_NEUTRAL,
+            palette
+          );
         } else {
           paintPlaceholder(
             ctx,
@@ -430,34 +885,45 @@ export default function ScrollFrameStage({
             "ENCUADRE ESTÁTICO",
             store.ensamble.unavailable
               ? "Medios no disponibles · vista fija"
-              : "Movimiento reducido · cargando encuadre"
+              : "Movimiento reducido · cargando encuadre",
+            palette
           );
         }
         syncHud(sample, image !== null);
         return;
       }
 
-      if (sample.phase === "relevo") {
-        if (image) {
-          paintFadeOnBackdrop(ctx, image, sample.alpha, width, height);
+      if (sample.phase === "relevo" && sample.transition) {
+        const transition = sample.transition;
+        const fromImage = resolveFrame(
+          store,
+          transition.fromSequence,
+          transition.fromIndex
+        );
+        const toImage = resolveFrame(store, transition.toSequence, transition.toIndex);
+
+        if (fromImage || toImage) {
+          paintRelevo(ctx, fromImage, toImage, transition, width, height, camera, palette);
         } else if (bothUnavailable) {
           paintPlaceholder(
             ctx,
             width,
             height,
             "RELEVO VISUAL",
-            "Medios no disponibles · vista estática"
+            "Medios no disponibles · vista estática",
+            palette
           );
         } else {
-          // Si el fotograma aún no llega, el relevo se mantiene limpio sobre #12161A.
-          paintBackdrop(ctx, width, height);
+          // Si ninguno de los dos fotogramas llegó aún, fondo limpio del tema vigente.
+          paintBackdrop(ctx, width, height, palette);
         }
-        syncHud(sample, image !== null);
+        syncHud(sample, fromImage !== null || toImage !== null);
         return;
       }
 
-      if (image) {
-        paintSingle(ctx, image, width, height);
+      const frame = resolveBlendedFrame(store, sample.sequence, sample.floatIndex);
+      if (frame) {
+        paintFrame(ctx, frame, width, height, camera, palette);
       } else {
         paintPlaceholder(
           ctx,
@@ -466,31 +932,42 @@ export default function ScrollFrameStage({
           sample.phase === "ensamble" ? "01 · ENSAMBLE" : "02 · OPERACIÓN",
           store[sample.sequence].unavailable
             ? "Medios no disponibles · vista estática"
-            : "Cargando registro visual…"
+            : "Cargando registro visual…",
+          palette
         );
       }
-      syncHud(sample, image !== null);
+      syncHud(sample, frame !== null);
     };
 
-    // Scrub suavizado: el playhead persigue el objetivo con amortiguación exponencial.
+    // Scrub suavizado: lerp/damping exponencial hacia el progreso real de scroll.
     const tick = (now: number) => {
       rafId = 0;
       if (cancelled) return;
 
       if (!reducedMotion) {
         const delta = Math.min(Math.max(now - lastFrameTime, 0), 64);
-        const factor = 1 - Math.exp(-delta / SCRUB_TIME_CONSTANT_MS);
-        displayedProgress += (targetProgress - displayedProgress) * factor;
+        displayedProgress = dampProgress(
+          displayedProgress,
+          targetProgress,
+          delta,
+          SCRUB_TIME_CONSTANT_MS
+        );
 
-        if (Math.abs(targetProgress - displayedProgress) < 0.0004) {
+        if (Math.abs(targetProgress - displayedProgress) < SCRUB_SETTLE_EPSILON) {
           displayedProgress = targetProgress;
         }
+      } else {
+        // Movimiento reducido: salto directo, sin inercia ni frames residuales.
+        displayedProgress = targetProgress;
       }
 
       lastFrameTime = now;
       paint();
 
-      if (!reducedMotion && displayedProgress !== targetProgress) {
+      if (
+        !reducedMotion &&
+        displayedProgress !== targetProgress
+      ) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
@@ -521,6 +998,19 @@ export default function ScrollFrameStage({
     };
 
     const handleScroll = () => {
+      const now = performance.now();
+      const y = window.scrollY;
+      const deltaTime = Math.max(now - lastScrollTime, 1);
+      const instantVelocity = Math.abs(y - lastScrollY) / deltaTime;
+      if (deltaTime > 100) {
+        // Tras una pausa, la velocidad anterior no debe comprimir el siguiente relevo.
+        scrollVelocity = instantVelocity;
+      } else {
+        scrollVelocity += (instantVelocity - scrollVelocity) * 0.35;
+      }
+      lastScrollY = y;
+      lastScrollTime = now;
+
       updateProgress();
       updateFocus();
       pumpQueue();
@@ -528,6 +1018,11 @@ export default function ScrollFrameStage({
     };
 
     const handleResize = () => {
+      // Un resize/zoom a mitad del viaje FLIP asienta el layout en vez de dejar un transform obsoleto.
+      settleLayoutTransition();
+      scrollVelocity = 0;
+      lastScrollY = window.scrollY;
+      lastScrollTime = performance.now();
       applyCanvasSize();
       updateProgress();
       displayedProgress = targetProgress;
@@ -542,6 +1037,9 @@ export default function ScrollFrameStage({
     let enqueueOrder = 0;
     let focusSequence: SequenceId = "ensamble";
     let focusIndex = 0;
+    const decodeQueue: DecodeTask[] = [];
+    let activeDecodes = 0;
+    let decodeTimer = 0;
 
     const enqueue = (sequence: SequenceId, index: number) => {
       const key = `${sequence}:${index}`;
@@ -622,6 +1120,48 @@ export default function ScrollFrameStage({
       }
     }
 
+    /**
+     * Cola de decodificación explícita: como máximo dos imágenes decodifican a
+     * la vez y cada lote espera un tick para no competir con el scroll inicial.
+     */
+    function flushDecodeQueue() {
+      if (
+        cancelled ||
+        decodeTimer !== 0 ||
+        activeDecodes >= MAX_CONCURRENT_DECODES ||
+        decodeQueue.length === 0
+      ) {
+        return;
+      }
+
+      decodeTimer = window.setTimeout(() => {
+        decodeTimer = 0;
+        if (cancelled) return;
+
+        while (activeDecodes < MAX_CONCURRENT_DECODES && decodeQueue.length > 0) {
+          const task = decodeQueue.shift();
+          if (!task) break;
+          activeDecodes += 1;
+
+          const finish = (decoded: boolean) => {
+            activeDecodes -= 1;
+            if (cancelled) return;
+            task.settle(decoded);
+            flushDecodeQueue();
+          };
+
+          if (typeof task.image.decode === "function") {
+            task.image.decode().then(
+              () => finish(true),
+              () => finish(task.image.naturalWidth > 0)
+            );
+          } else {
+            finish(task.image.naturalWidth > 0);
+          }
+        }
+      }, DECODE_STAGGER_MS);
+    }
+
     function loadFrame(sequence: SequenceId, index: number) {
       const sequenceStore = store[sequence];
       if (cancelled || sequenceStore.unavailable) return;
@@ -654,7 +1194,11 @@ export default function ScrollFrameStage({
         pumpQueue();
       };
 
-      image.onload = () => settle(true);
+      // onload solo encola la decodificación; el frame se publica al decodificarse.
+      image.onload = () => {
+        decodeQueue.push({ image, settle });
+        flushDecodeQueue();
+      };
       image.onerror = () => settle(false);
       image.src = frameFile(sequence, index);
     }
@@ -665,6 +1209,7 @@ export default function ScrollFrameStage({
     updateFocus();
 
     const resizeObserver = new ResizeObserver(() => {
+      settleLayoutTransition();
       applyCanvasSize();
       paint();
     });
@@ -681,9 +1226,23 @@ export default function ScrollFrameStage({
     return () => {
       cancelled = true;
       if (rafId) window.cancelAnimationFrame(rafId);
+      clearLayoutTimers();
+      cancelLayoutAnimation();
+      if (decodeTimer !== 0) window.clearTimeout(decodeTimer);
+      decodeQueue.length = 0;
+      themeObserver.disconnect();
       resizeObserver.disconnect();
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("resize", handleResize);
+      if (stageRoot) {
+        delete stageRoot.dataset.stageState;
+        delete stageRoot.dataset.stageTransition;
+        stageRoot.style.removeProperty("--stage-pace");
+        stageRoot.style.removeProperty("--stage-exit-x");
+        stageRoot.style.removeProperty("--stage-enter-x");
+        stageRoot.style.removeProperty("--stage-sweep-x");
+        stageRoot.style.removeProperty("--stage-sweep-opacity");
+      }
       for (const image of inFlight) {
         image.onload = null;
         image.onerror = null;
@@ -697,30 +1256,31 @@ export default function ScrollFrameStage({
       ref={sectionRef}
       id={id}
       aria-label="Registro visual aéreo del proceso de ensamble y operación con dron"
-      className={`relative h-[260svh] min-h-[1500px] w-full bg-[#12161A] lg:sticky lg:top-0 lg:h-svh lg:min-h-0 lg:self-start ${className}`.trim()}
+      className={`relative h-[260svh] min-h-[1500px] w-full bg-background lg:sticky lg:top-0 lg:h-svh lg:min-h-0 lg:self-start ${className}`.trim()}
     >
-      <div className="sticky top-16 h-[calc(100svh-4rem)] min-h-[420px] w-full overflow-hidden border-y border-white/[0.08] bg-[#12161A] lg:static lg:h-full lg:min-h-0 lg:border-y-0">
+      <div className="stage-visual-frame sticky top-16 h-[calc(100svh-4rem)] min-h-[420px] w-full overflow-hidden border-y border-hairline bg-background lg:static lg:h-full lg:min-h-0 lg:w-[calc(100%-0.75rem)] lg:border-y-0">
+        <div className="stage-visual-content relative h-full w-full">
         {/* Respaldo estático: visible sin JavaScript o mientras llega el primer fotograma */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <div
             className="absolute inset-0"
             style={{
               background:
-                "radial-gradient(ellipse at center, rgba(30, 92, 55, 0.38) 0%, rgba(30, 92, 55, 0.12) 38%, rgba(18, 22, 26, 0) 70%)",
+                "radial-gradient(ellipse at center, var(--fallback-glow-1) 0%, var(--fallback-glow-2) 38%, var(--glow-transparent) 70%)",
             }}
           />
           <div
             className="absolute inset-0 opacity-70"
             style={{
               backgroundImage:
-                "linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px)",
+                "linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px)",
               backgroundSize: "72px 72px",
             }}
           />
-          <div className="absolute inset-4 border border-white/[0.08] sm:inset-8" />
+          <div className="absolute inset-4 border border-hairline sm:inset-8" />
           <div className="absolute inset-0 flex items-center justify-center px-6">
             <p
-              className="text-center text-[11px] uppercase tracking-[0.28em] text-zinc-500"
+              className="text-center text-[11px] uppercase tracking-[0.28em] text-zinc-400"
               style={monoStyle}
             >
               Registro aéreo · Dron / Ensamble / Operación
@@ -744,30 +1304,39 @@ export default function ScrollFrameStage({
           className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-5 sm:p-7 lg:px-8 lg:pb-8 lg:pt-24 xl:px-10"
         >
           <div className="flex items-start justify-between gap-4">
-            <div className="border border-white/[0.08] bg-[#161C21]/80 px-3 py-2.5 backdrop-blur-sm sm:px-4">
+            <div className="border border-hairline bg-surface-80 px-3 py-2.5 backdrop-blur-sm sm:px-4">
               <p
-                className="text-[10px] uppercase tracking-[0.28em] text-zinc-500"
+                className="text-[10px] uppercase tracking-[0.28em] text-zinc-400"
                 style={monoStyle}
               >
                 Registro aéreo · RPAS
               </p>
-              <p
-                ref={sceneLabelRef}
-                className="mt-1 text-[11px] uppercase tracking-[0.2em] text-[#82DF26] sm:text-xs"
+              <div
+                className="mt-1 w-[172px] overflow-hidden text-[11px] uppercase tracking-[0.2em] sm:w-[188px] sm:text-xs"
                 style={monoStyle}
               >
-                01 · Ensamble
-              </p>
+                <div className="hud-scene-track flex w-[300%]">
+                  <span className="w-1/3 shrink-0 whitespace-nowrap text-accent-text">
+                    01 · Ensamble
+                  </span>
+                  <span className="w-1/3 shrink-0 whitespace-nowrap text-accent-text">
+                    02 · Operación
+                  </span>
+                  <span className="w-1/3 shrink-0 whitespace-nowrap text-zinc-300">
+                    Encuadre estático
+                  </span>
+                </div>
+              </div>
             </div>
-            <div className="hidden border border-white/[0.08] bg-[#161C21]/80 px-4 py-2.5 text-right backdrop-blur-sm sm:block">
+            <div className="hidden border border-hairline bg-surface-80 px-4 py-2.5 text-right backdrop-blur-sm sm:block">
               <p
-                className="text-[10px] uppercase tracking-[0.28em] text-zinc-500"
+                className="text-[10px] uppercase tracking-[0.28em] text-zinc-400"
                 style={monoStyle}
               >
                 Quinsac / Ficha RPAS
               </p>
               <p
-                className="mt-1 text-xs tracking-[0.18em] text-zinc-300"
+                className="mt-1 text-xs tracking-[0.18em] text-zinc-200"
                 style={monoStyle}
               >
                 2 × {padIndex(FRAME_COUNT)} fotogramas
@@ -775,41 +1344,48 @@ export default function ScrollFrameStage({
             </div>
           </div>
 
-          <div className="flex items-end justify-between gap-4">
-            <div className="border border-white/[0.08] bg-[#161C21]/80 px-3 py-2.5 backdrop-blur-sm sm:px-4">
+          <div className="flex items-end justify-between gap-2 sm:gap-4">
+            <div className="border border-hairline bg-surface-80 px-2.5 py-2.5 backdrop-blur-sm sm:px-4">
               <p
-                className="text-[10px] uppercase tracking-[0.28em] text-zinc-500"
+                className="text-[10px] uppercase tracking-[0.28em] text-zinc-400"
                 style={monoStyle}
               >
                 Fotograma
               </p>
               <p
                 ref={frameLabelRef}
-                className="mt-1 text-xs tracking-[0.18em] text-zinc-100 tabular-nums sm:text-sm"
+                className="mt-1 whitespace-nowrap text-[11px] tracking-[0.16em] text-zinc-100 tabular-nums sm:text-sm sm:tracking-[0.18em]"
                 style={monoStyle}
               >
                 F 001 / {padIndex(FRAME_COUNT)}
               </p>
             </div>
-            <div className="w-32 border border-white/[0.08] bg-[#161C21]/80 px-3 py-2.5 backdrop-blur-sm sm:w-56 sm:px-4">
+            <div className="w-[9.25rem] border border-hairline bg-surface-80 px-2.5 py-2.5 backdrop-blur-sm sm:w-56 sm:px-4">
               <div
-                className="flex items-center justify-between gap-3 text-[10px] uppercase tracking-[0.22em] text-zinc-400"
+                className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.18em] text-zinc-300 sm:gap-3 sm:tracking-[0.22em]"
                 style={monoStyle}
               >
-                <span ref={phaseLabelRef}>Ensamble</span>
-                <span ref={percentLabelRef} className="tabular-nums text-zinc-200">
+                <span className="block w-[76px] overflow-hidden">
+                  <span className="hud-phase-track flex w-[300%]">
+                    <span className="w-1/3 shrink-0 whitespace-nowrap">Ensamble</span>
+                    <span className="w-1/3 shrink-0 whitespace-nowrap">Operación</span>
+                    <span className="w-1/3 shrink-0 whitespace-nowrap">Estático</span>
+                  </span>
+                </span>
+                <span ref={percentLabelRef} className="shrink-0 tabular-nums text-zinc-200">
                   000%
                 </span>
               </div>
-              <div className="mt-2 h-px w-full overflow-hidden bg-white/[0.08]">
+              <div className="mt-2 h-px w-full overflow-hidden bg-hairline">
                 <div
                   ref={progressBarRef}
-                  className="h-full w-full origin-left bg-[#82DF26]"
+                  className="h-full w-full origin-left bg-accent-lime"
                   style={{ transform: "scaleX(0)" }}
                 />
               </div>
             </div>
           </div>
+        </div>
         </div>
       </div>
     </section>

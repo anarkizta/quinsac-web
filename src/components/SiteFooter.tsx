@@ -4,7 +4,7 @@ import { focusRing, FOOTER_NAV_LINKS, monoStyle } from "@/lib/site";
 /** Pie de página con identidad, navegación y datos de contacto. */
 export default function SiteFooter() {
   return (
-    <footer className="border-t border-white/[0.08] bg-[#12161A]">
+    <footer className="border-t border-hairline bg-background">
       <div className="mx-auto w-full max-w-[1440px] px-5 py-12 sm:px-8 lg:px-10 lg:py-14">
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-5">
@@ -39,7 +39,7 @@ export default function SiteFooter() {
                 <li key={link.href}>
                   <a
                     href={link.href}
-                    className={`text-sm text-zinc-400 transition-colors duration-150 hover:text-[#E8EDF0] ${focusRing}`}
+                    className={`text-sm text-zinc-400 transition-colors duration-150 hover:text-foreground ${focusRing}`}
                   >
                     {link.label}
                   </a>
@@ -59,7 +59,7 @@ export default function SiteFooter() {
               <p>
                 <a
                   href="mailto:contacto@quinsac.cl"
-                  className={`transition-colors duration-150 hover:text-[#E8EDF0] ${focusRing}`}
+                  className={`transition-colors duration-150 hover:text-foreground ${focusRing}`}
                 >
                   contacto@quinsac.cl
                 </a>
@@ -67,14 +67,14 @@ export default function SiteFooter() {
               <p>
                 <a
                   href="tel:96950030"
-                  className={`transition-colors duration-150 hover:text-[#E8EDF0] ${focusRing}`}
+                  className={`transition-colors duration-150 hover:text-foreground ${focusRing}`}
                 >
                   9695 0030
                 </a>{" "}
                 ·{" "}
                 <a
                   href="tel:71382007"
-                  className={`transition-colors duration-150 hover:text-[#E8EDF0] ${focusRing}`}
+                  className={`transition-colors duration-150 hover:text-foreground ${focusRing}`}
                 >
                   7138 2007
                 </a>
@@ -86,7 +86,7 @@ export default function SiteFooter() {
                   href="https://www.quinsac.cl"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`transition-colors duration-150 hover:text-[#E8EDF0] ${focusRing}`}
+                  className={`transition-colors duration-150 hover:text-foreground ${focusRing}`}
                 >
                   www.quinsac.cl
                 </a>
@@ -96,12 +96,12 @@ export default function SiteFooter() {
         </div>
 
         <div
-          className="mt-10 flex flex-col gap-3 border-t border-white/[0.08] pt-6 text-[10px] uppercase tracking-[0.24em] text-zinc-500 sm:flex-row sm:items-center sm:justify-between"
+          className="mt-10 flex flex-col gap-3 border-t border-hairline pt-6 text-[10px] uppercase tracking-[0.24em] text-zinc-500 sm:flex-row sm:items-center sm:justify-between"
           style={monoStyle}
         >
           <p>© 2026 Quinsac Limitada</p>
           <p className="flex items-center gap-2">
-            <span aria-hidden="true" className="h-1.5 w-1.5 bg-[#82DF26]" />
+            <span aria-hidden="true" className="h-1.5 w-1.5 bg-accent-lime" />
             Biobío · Antofagasta · Chile
           </p>
         </div>

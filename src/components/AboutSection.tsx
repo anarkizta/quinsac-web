@@ -25,12 +25,12 @@ const STATS = [
 /** Bloque corporativo: trayectoria, propósito, valores y política integrada. */
 export default function AboutSection() {
   return (
-    <section id="nosotros" className="border-t border-white/[0.08] bg-[#12161A]">
+    <section id="nosotros" className="border-t border-hairline bg-background">
       <div className="mx-auto w-full max-w-[1440px] px-5 py-16 sm:px-8 lg:px-10 lg:py-24">
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-5" data-reveal>
             <SectionEyebrow>03 · Quiénes somos</SectionEyebrow>
-            <h2 className="mt-5 max-w-xl text-3xl font-semibold leading-tight tracking-[-0.02em] text-[#E8EDF0] text-balance sm:text-4xl">
+            <h2 className="mt-5 max-w-xl text-3xl font-semibold leading-tight tracking-[-0.02em] text-foreground text-balance sm:text-4xl">
               Talento e ingeniería al servicio de la operación.
             </h2>
             <p className="mt-5 max-w-lg text-sm leading-6 text-zinc-400 sm:text-base sm:leading-7">
@@ -44,11 +44,11 @@ export default function AboutSection() {
               operativa.
             </p>
 
-            <dl className="mt-8 grid grid-cols-3 border border-white/[0.08] bg-[#161C21]">
+            <dl className="mt-8 grid grid-cols-3 border border-hairline bg-surface">
               {STATS.map((stat, index) => (
                 <div
                   key={stat.label}
-                  className={`p-4 sm:p-5 ${index < STATS.length - 1 ? "border-r border-white/[0.08]" : ""}`}
+                  className={`p-4 sm:p-5 ${index < STATS.length - 1 ? "border-r border-hairline" : ""}`}
                 >
                   <dd className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
                     {stat.value}
@@ -76,7 +76,7 @@ export default function AboutSection() {
                   className="flex items-center gap-2 text-[11px] text-zinc-300"
                   style={monoStyle}
                 >
-                  <span aria-hidden="true" className="h-1 w-1 bg-[#82DF26]" />
+                  <span aria-hidden="true" className="h-1 w-1 bg-accent-lime" />
                   {sector}
                 </li>
               ))}
@@ -84,10 +84,10 @@ export default function AboutSection() {
           </div>
 
           <div className="lg:col-span-7">
-            <div className="grid gap-px overflow-hidden border border-white/[0.08] bg-white/[0.08] sm:grid-cols-2">
+            <div className="grid gap-px overflow-hidden border border-hairline bg-hairline sm:grid-cols-2">
               <article
                 data-reveal
-                className="bg-[#161C21] p-6 sm:p-7"
+                className="bg-surface p-6 sm:p-7"
                 style={{ transitionDelay: "0ms" }}
               >
                 <h3
@@ -105,7 +105,7 @@ export default function AboutSection() {
 
               <article
                 data-reveal
-                className="bg-[#161C21] p-6 sm:p-7"
+                className="bg-surface p-6 sm:p-7"
                 style={{ transitionDelay: "80ms" }}
               >
                 <h3
@@ -122,7 +122,7 @@ export default function AboutSection() {
 
               <article
                 data-reveal
-                className="bg-[#161C21] p-6 sm:p-7"
+                className="bg-surface p-6 sm:p-7"
                 style={{ transitionDelay: "160ms" }}
               >
                 <h3
@@ -136,7 +136,7 @@ export default function AboutSection() {
                     <li key={value} className="flex gap-3 text-sm leading-6 text-zinc-300">
                       <span
                         aria-hidden="true"
-                        className="mt-[9px] h-1 w-1 shrink-0 bg-[#82DF26]"
+                        className="mt-[9px] h-1 w-1 shrink-0 bg-accent-lime"
                       />
                       {value}
                     </li>
@@ -146,7 +146,7 @@ export default function AboutSection() {
 
               <article
                 data-reveal
-                className="bg-[#161C21] p-6 sm:p-7"
+                className="bg-surface p-6 sm:p-7"
                 style={{ transitionDelay: "240ms" }}
               >
                 <h3

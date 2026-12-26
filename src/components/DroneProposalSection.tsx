@@ -36,21 +36,21 @@ export default function DroneProposalSection() {
   return (
     <section
       id="dron"
-      className="relative overflow-hidden border-t border-white/[0.08] bg-[#12161A]"
+      className="relative overflow-hidden border-t border-hairline bg-background"
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse 52% 68% at 92% 12%, rgba(30, 92, 55, 0.28) 0%, rgba(30, 92, 55, 0.08) 45%, rgba(18, 22, 26, 0) 72%)",
+            "radial-gradient(ellipse 52% 68% at 92% 12%, var(--hero-glow-close) 0%, var(--hero-glow-mid) 45%, var(--glow-transparent) 72%)",
         }}
       />
       <div className="relative mx-auto w-full max-w-[1440px] px-5 py-16 sm:px-8 lg:px-10 lg:py-24">
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-5" data-reveal>
             <SectionEyebrow>02 · Propuesta técnica con drones</SectionEyebrow>
-            <h2 className="mt-5 max-w-xl text-3xl font-semibold leading-tight tracking-[-0.02em] text-[#E8EDF0] text-balance sm:text-4xl">
+            <h2 className="mt-5 max-w-xl text-3xl font-semibold leading-tight tracking-[-0.02em] text-foreground text-balance sm:text-4xl">
               Lectura aérea para decisiones en terreno.
             </h2>
             <p className="mt-5 max-w-md text-sm leading-6 text-zinc-400 sm:text-base sm:leading-7">
@@ -60,7 +60,7 @@ export default function DroneProposalSection() {
             </p>
             <a
               href="#contacto"
-              className={`mt-8 inline-flex items-center gap-3 border-b border-[#82DF26] pb-1 text-[11px] uppercase tracking-[0.2em] text-[#E8EDF0] transition-colors duration-150 hover:text-[#82DF26] ${focusRing}`}
+              className={`mt-8 inline-flex items-center gap-3 border-b border-accent-border pb-1 text-[11px] uppercase tracking-[0.2em] text-foreground transition-colors duration-150 hover:text-accent-text ${focusRing}`}
               style={monoStyle}
             >
               Evaluar levantamiento aéreo
@@ -70,10 +70,10 @@ export default function DroneProposalSection() {
 
           <div className="lg:col-span-7">
             <div
-              className="overflow-hidden border border-white/[0.08] bg-[#161C21]"
+              className="overflow-hidden border border-hairline bg-surface"
               data-reveal
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-3 sm:px-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-3 sm:px-6">
                 <p
                   className="text-[10px] uppercase tracking-[0.24em] text-zinc-400"
                   style={monoStyle}
@@ -82,14 +82,14 @@ export default function DroneProposalSection() {
                 </p>
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-1.5 bg-[#82DF26]"
+                  className="h-1.5 w-1.5 bg-accent-lime"
                 />
               </div>
-              <ol className="grid gap-px bg-white/[0.08] sm:grid-cols-2">
+              <ol className="grid gap-px bg-hairline sm:grid-cols-2">
                 {DRONE_DELIVERABLES.map((deliverable, index) => (
                   <li
                     key={deliverable.index}
-                    className="bg-[#161C21] p-5 sm:p-6"
+                    className="bg-surface p-5 sm:p-6"
                     data-reveal
                     style={{ transitionDelay: `${index * 70}ms` }}
                   >
@@ -99,7 +99,7 @@ export default function DroneProposalSection() {
                     >
                       {deliverable.index}
                     </p>
-                    <h3 className="mt-3 text-base font-semibold tracking-[-0.01em] text-[#E8EDF0]">
+                    <h3 className="mt-3 text-base font-semibold tracking-[-0.01em] text-foreground">
                       {deliverable.title}
                     </h3>
                     <p className="mt-2 text-[13px] leading-6 text-zinc-400">
@@ -108,7 +108,7 @@ export default function DroneProposalSection() {
                   </li>
                 ))}
               </ol>
-              <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-white/[0.08] px-5 py-4 sm:px-6">
+              <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-hairline px-5 py-4 sm:px-6">
                 {DRONE_USES.map((use) => (
                   <span
                     key={use}
