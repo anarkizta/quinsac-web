@@ -1,17 +1,21 @@
 import type { CSSProperties } from "react";
 import Image from "next/image";
+import CentinelaCaseCard from "@/components/CentinelaCaseCard";
+import CertificationTabs from "@/components/CertificationTabs";
 import RevealController from "@/components/RevealController";
 import ScrollFrameStage from "@/components/ScrollFrameStage";
 import SectionEyebrow from "@/components/SectionEyebrow";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import {
+  CERTIFICATION_SUMMARY,
+  COVERAGE_MILESTONES,
   focusRing,
   monoStyle,
   PROJECTS,
   sansStyle,
   SERVICES,
-  TRANSVERSAL_CAPABILITIES,
+  TRANSVERSAL_AXES,
 } from "@/lib/site";
 
 const heroGrid: CSSProperties = {
@@ -109,6 +113,13 @@ const DRONE_USES = [
   "Monitoreo ambiental",
 ] as const;
 
+const DRONE_FLOW = [
+  { code: "01", label: "Lectura aérea" },
+  { code: "02", label: "Captura" },
+  { code: "03", label: "Procesamiento" },
+  { code: "04", label: "Entrega accionable" },
+] as const;
+
 const SPEC_CELLS = [
   {
     code: "R-01",
@@ -126,7 +137,7 @@ const SPEC_CELLS = [
   {
     code: "R-03",
     label: "Certificaciones",
-    value: "TE1 · TC4 · TC6 · TC7 · TC5",
+    value: CERTIFICATION_SUMMARY,
     detail:
       "Instalaciones eléctricas, combustibles líquidos, gas, centrales térmicas y equipos a presión DS 10.",
   },
@@ -149,6 +160,12 @@ const SPEC_CELLS = [
     detail: "Topografía, fotogrametría, inspección y monitoreo de faenas e infraestructura.",
   },
 ] as const;
+
+const PROJECT_ANCHORS: Record<string, string> = {
+  "01": "proyecto-centinela",
+  "02": "proyecto-codelco",
+  "03": "proyecto-enap",
+};
 
 const OFFICES = [
   {
@@ -696,22 +713,50 @@ export default function Home() {
                     ))}
                   </ol>
 
-                  <div className="flex flex-wrap gap-2 border border-t-0 border-hairline bg-surface px-5 py-4">
-                    <span
-                      className="w-full text-[10px] uppercase tracking-[0.24em] text-zinc-300"
-                      style={monoStyle}
-                    >
-                      Capacidades transversales
-                    </span>
-                    {TRANSVERSAL_CAPABILITIES.map((capability) => (
+                  <div className="border border-t-0 border-hairline bg-surface">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
                       <span
-                        key={capability}
-                        className="border border-hairline px-2 py-1 text-[10px] uppercase tracking-[0.16em] text-zinc-500"
+                        className="text-[10px] uppercase tracking-[0.24em] text-zinc-300"
                         style={monoStyle}
                       >
-                        {capability}
+                        Capacidades transversales
                       </span>
-                    ))}
+                      <span
+                        className="text-[10px] uppercase tracking-[0.18em] text-zinc-600"
+                        style={monoStyle}
+                      >
+                        Ejes 02
+                      </span>
+                    </div>
+                    <div className="grid gap-px bg-hairline sm:grid-cols-2">
+                      {TRANSVERSAL_AXES.map((axis) => (
+                        <div key={axis.index} className="transversal-axis relative bg-surface p-5">
+                          <p
+                            className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-zinc-500"
+                            style={monoStyle}
+                          >
+                            <span aria-hidden="true" className="text-accent-text">
+                              {axis.index}
+                            </span>
+                            {axis.label}
+                          </p>
+                          <ul className="mt-4 space-y-2">
+                            {axis.items.map((item) => (
+                              <li
+                                key={item}
+                                className="flex gap-2.5 text-[12px] leading-5 text-zinc-300"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="mt-[7px] h-1 w-1 shrink-0 border border-hairline-strong"
+                                />
+                                {item}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
                   </div>
 
                   <a
@@ -765,6 +810,81 @@ export default function Home() {
                     ))}
                   </ol>
 
+                  <div
+                    data-reveal
+                    className="border border-t-0 border-hairline bg-surface px-5 py-5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p
+                        className="text-[10px] uppercase tracking-[0.24em] text-zinc-500"
+                        style={monoStyle}
+                      >
+                        Flujo de lectura aérea
+                      </p>
+                      <p
+                        className="text-[10px] uppercase tracking-[0.18em] text-zinc-600"
+                        style={monoStyle}
+                      >
+                        RPAS → dato accionable
+                      </p>
+                    </div>
+
+                    <svg
+                      role="img"
+                      aria-label="Esquema de flujo en cuatro etapas: lectura aérea, captura, procesamiento y entrega accionable."
+                      viewBox="0 0 400 64"
+                      className="mt-4 h-auto w-full"
+                      fill="none"
+                    >
+                      <line
+                        x1="50"
+                        y1="32"
+                        x2="366"
+                        y2="32"
+                        stroke="var(--hairline-stronger)"
+                        strokeWidth="1"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                      {[50, 150, 250, 350].map((x, index) => (
+                        <circle
+                          key={x}
+                          cx={x}
+                          cy="32"
+                          r={index === 3 ? 5 : 4}
+                          fill="var(--surface)"
+                          stroke={
+                            index === 3 ? "var(--accent-border)" : "var(--hairline-stronger)"
+                          }
+                          strokeWidth="1"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      ))}
+                      <circle cx="350" cy="32" r="1.5" fill="var(--accent-text)" />
+                      <path
+                        d="M358 26 L366 32 L358 38"
+                        stroke="var(--accent-border)"
+                        strokeWidth="1"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    </svg>
+
+                    <ol className="mt-2 grid grid-cols-4 gap-2 text-center">
+                      {DRONE_FLOW.map((stage) => (
+                        <li key={stage.code} className="min-w-0">
+                          <p
+                            className="text-[9px] uppercase tracking-[0.18em] text-zinc-500"
+                            style={monoStyle}
+                          >
+                            {stage.code}
+                          </p>
+                          <p className="mt-1 text-[10px] leading-4 text-zinc-300 sm:text-[11px]">
+                            {stage.label}
+                          </p>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+
                   <div className="flex flex-wrap gap-x-4 gap-y-2 border border-t-0 border-hairline bg-surface px-5 py-4">
                     {DRONE_USES.map((use) => (
                       <span
@@ -802,57 +922,62 @@ export default function Home() {
                   </div>
 
                   <div className="mt-6 grid gap-4">
-                    {PROJECTS.map((project, index) => (
-                      <article
-                        key={project.index}
-                        data-reveal
-                        className="project-card group overflow-hidden border border-hairline bg-surface"
-                        style={{ transitionDelay: `${index * 70}ms` }}
-                      >
-                        <div className="relative aspect-[16/9] overflow-hidden border-b border-hairline bg-surface-deep">
-                          <Image
-                            src={project.image}
-                            alt={project.alt}
-                            fill
-                            sizes="(min-width: 1024px) 40vw, 100vw"
-                            className="project-image object-cover"
-                          />
-                          <span
-                            className="absolute left-4 top-4 border border-hairline-badge bg-surface-80 px-2.5 py-1 text-[10px] uppercase tracking-[0.22em] text-zinc-200 backdrop-blur-sm"
-                            style={monoStyle}
-                          >
-                            Caso {project.index}
-                          </span>
-                        </div>
-                        <div className="p-5">
-                          <p
-                            className="text-[10px] uppercase tracking-[0.22em] text-zinc-500"
-                            style={monoStyle}
-                          >
-                            {project.location}
-                          </p>
-                          <h4 className="mt-2 text-lg font-semibold tracking-[-0.01em] text-foreground">
-                            {project.client}
-                          </h4>
-                          <p className="mt-2 text-[13px] font-medium leading-6 text-zinc-300">
-                            {project.scope}
-                          </p>
-                          <p className="mt-0.5 text-[13px] leading-6 text-zinc-500">
-                            {project.detail}
-                          </p>
-                          <p
-                            className="mt-4 border-t border-hairline pt-3 text-[10px] uppercase tracking-[0.24em] text-zinc-500"
-                            style={monoStyle}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="mr-2 inline-block h-1 w-1 align-middle bg-accent-lime"
+                    {PROJECTS.map((project, index) =>
+                      project.index === "01" ? (
+                        <CentinelaCaseCard key={project.index} project={project} index={index} />
+                      ) : (
+                        <article
+                          key={project.index}
+                          id={PROJECT_ANCHORS[project.index]}
+                          data-reveal
+                          className="project-card group scroll-mt-28 overflow-hidden border border-hairline bg-surface"
+                          style={{ transitionDelay: `${index * 70}ms` }}
+                        >
+                          <div className="relative aspect-[16/9] overflow-hidden border-b border-hairline bg-surface-deep">
+                            <Image
+                              src={project.image}
+                              alt={project.alt}
+                              fill
+                              sizes="(min-width: 1024px) 40vw, 100vw"
+                              className="project-image object-cover"
                             />
-                            {project.sector}
-                          </p>
-                        </div>
-                      </article>
-                    ))}
+                            <span
+                              className="absolute left-4 top-4 border border-hairline-badge bg-surface-80 px-2.5 py-1 text-[10px] uppercase tracking-[0.22em] text-zinc-200 backdrop-blur-sm"
+                              style={monoStyle}
+                            >
+                              Caso {project.index}
+                            </span>
+                          </div>
+                          <div className="p-5">
+                            <p
+                              className="text-[10px] uppercase tracking-[0.22em] text-zinc-500"
+                              style={monoStyle}
+                            >
+                              {project.location}
+                            </p>
+                            <h4 className="mt-2 text-lg font-semibold tracking-[-0.01em] text-foreground">
+                              {project.client}
+                            </h4>
+                            <p className="mt-2 text-[13px] font-medium leading-6 text-zinc-300">
+                              {project.scope}
+                            </p>
+                            <p className="mt-0.5 text-[13px] leading-6 text-zinc-500">
+                              {project.detail}
+                            </p>
+                            <p
+                              className="mt-4 border-t border-hairline pt-3 text-[10px] uppercase tracking-[0.24em] text-zinc-500"
+                              style={monoStyle}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="mr-2 inline-block h-1 w-1 align-middle bg-accent-lime"
+                              />
+                              {project.sector}
+                            </p>
+                          </div>
+                        </article>
+                      ),
+                    )}
                   </div>
 
                   <p
@@ -901,12 +1026,20 @@ export default function Home() {
                             {cell.code}
                           </span>
                         </div>
-                        <dd className="mt-3 text-lg font-semibold leading-snug tracking-[-0.01em] text-foreground">
-                          {cell.value}
-                        </dd>
-                        <dd className="mt-3 border-t border-hairline pt-3 text-[12px] leading-5 text-zinc-400">
-                          {cell.detail}
-                        </dd>
+                        {cell.code === "R-03" ? (
+                          <dd className="mt-3 flex flex-1 flex-col">
+                            <CertificationTabs />
+                          </dd>
+                        ) : (
+                          <>
+                            <dd className="mt-3 text-lg font-semibold leading-snug tracking-[-0.01em] text-foreground">
+                              {cell.value}
+                            </dd>
+                            <dd className="mt-3 border-t border-hairline pt-3 text-[12px] leading-5 text-zinc-400">
+                              {cell.detail}
+                            </dd>
+                          </>
+                        )}
                       </div>
                     ))}
                   </dl>
@@ -969,6 +1102,59 @@ export default function Home() {
                       </div>
                     ))}
                   </div>
+
+                  <nav
+                    aria-label="Hitos de cobertura Norte-Sur"
+                    className="mt-4 border border-hairline bg-surface"
+                    data-reveal
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3">
+                      <p
+                        className="text-[10px] uppercase tracking-[0.24em] text-zinc-300"
+                        style={monoStyle}
+                      >
+                        Hitos Norte-Sur
+                      </p>
+                      <p
+                        className="text-[10px] uppercase tracking-[0.18em] text-zinc-600"
+                        style={monoStyle}
+                      >
+                        Cobertura operativa
+                      </p>
+                    </div>
+                    <ol className="grid gap-px bg-hairline sm:grid-cols-3">
+                      {COVERAGE_MILESTONES.map((milestone) => (
+                        <li key={milestone.index} className="flex flex-col bg-surface p-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <span
+                              className="text-[9px] uppercase tracking-[0.2em] text-zinc-600"
+                              style={monoStyle}
+                            >
+                              {milestone.index}
+                            </span>
+                            <span
+                              className="text-[10px] uppercase tracking-[0.18em] text-zinc-500"
+                              style={monoStyle}
+                            >
+                              {milestone.tag}
+                            </span>
+                          </div>
+                          <p className="mt-2 text-[13px] font-medium leading-5 text-zinc-200">
+                            {milestone.place}
+                          </p>
+                          <a
+                            href={milestone.href}
+                            className={`mt-3 inline-flex min-h-11 items-center gap-2 self-start border-b border-hairline-strong pb-1 text-[10px] uppercase tracking-[0.18em] text-foreground transition-colors duration-150 hover:border-accent-border hover:text-accent-text ${focusRing}`}
+                            style={monoStyle}
+                          >
+                            {milestone.linkLabel}
+                            <span aria-hidden="true">→</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ol>
+                  </nav>
+
                   <p
                     className="mt-4 text-[10px] uppercase tracking-[0.2em] text-zinc-500"
                     style={monoStyle}

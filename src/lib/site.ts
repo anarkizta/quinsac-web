@@ -89,6 +89,61 @@ export const TRANSVERSAL_CAPABILITIES = [
   "Mantención industrial",
 ] as const;
 
+export const TRANSVERSAL_AXES = [
+  {
+    index: "A",
+    label: "Control y riesgo",
+    items: [
+      "Auditorías técnicas",
+      "Ingeniería de costos",
+      "Análisis de riesgos operacionales",
+    ],
+  },
+  {
+    index: "B",
+    label: "Continuidad e I+D+i",
+    items: [
+      "Gestión de procesos y mejora continua",
+      "I + D + i",
+      "Mantención industrial",
+    ],
+  },
+] as const;
+
+export const CERTIFICATIONS = [
+  { code: "TE1", scope: "Instalaciones eléctricas" },
+  { code: "TC4", scope: "Combustibles líquidos" },
+  { code: "TC5", scope: "Equipos a presión DS 10" },
+  { code: "TC6", scope: "Gas" },
+  { code: "TC7", scope: "Centrales térmicas" },
+] as const;
+
+export const CERTIFICATION_SUMMARY = CERTIFICATIONS.map((item) => item.code).join(" · ");
+
+export const COVERAGE_MILESTONES = [
+  {
+    index: "01",
+    tag: "Caso 01",
+    place: "Sierra Gorda · Antofagasta",
+    href: "#proyecto-centinela",
+    linkLabel: "Ver proyecto",
+  },
+  {
+    index: "02",
+    tag: "Caso 03",
+    place: "Hualpén · Biobío",
+    href: "#proyecto-enap",
+    linkLabel: "Ver proyecto",
+  },
+  {
+    index: "03",
+    tag: "Sede",
+    place: "Los Ángeles · Biobío",
+    href: "#contacto",
+    linkLabel: "Ir a contacto",
+  },
+] as const;
+
 export const PROJECTS = [
   {
     index: "01",
@@ -121,3 +176,5 @@ export const PROJECTS = [
     alt: "Complejo industrial de ENAP Refinerías en Hualpén",
   },
 ] as const;
+
+export type Project = (typeof PROJECTS)[number];

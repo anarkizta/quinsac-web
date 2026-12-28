@@ -193,6 +193,20 @@ body {
   transition: transform 200ms ease;
 }
 
+/* Overlay neutro de la ficha de estado de Minera Centinela (solo opacidad). */
+.centinela-overlay {
+  background:
+    radial-gradient(ellipse 65% 75% at 30% 62%, var(--surface-45) 0%, transparent 70%),
+    radial-gradient(ellipse 55% 70% at 72% 35%, var(--surface-80) 0%, transparent 72%),
+    linear-gradient(180deg, transparent 0%, var(--surface-45) 100%);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.centinela-overlay[data-active="true"] {
+  opacity: 1;
+}
+
 /* Relevo del split: estado 01 Ensamble → 02 Operación solo con transform/opacity. */
 .stage-mode-ensamble,
 .stage-mode-operacion {
@@ -602,7 +616,8 @@ body {
   transform: scale(0.97);
 }
 
-.capability-card::after {
+.capability-card::after,
+.transversal-axis::after {
   content: "";
   position: absolute;
   top: 0;
@@ -620,7 +635,9 @@ body {
     transform: scaleX(1);
   }
 
-  .capability-card:hover::after {
+  .capability-card:hover::after,
+  .transversal-axis:hover::after,
+  .transversal-axis:focus-within::after {
     transform: scaleX(1);
   }
 
@@ -660,6 +677,8 @@ body {
 
   .nav-link::after,
   .capability-card::after,
+  .transversal-axis::after,
+  .centinela-overlay,
   .project-image,
   .stage-mode-ensamble,
   .stage-mode-operacion,
