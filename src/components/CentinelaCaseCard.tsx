@@ -97,7 +97,7 @@ export default function CentinelaCaseCard({ project, index }: CentinelaCaseCardP
                   isNebulizing ? "border-accent-lime bg-accent-lime" : "border-zinc-500"
                 }`}
               />
-              {isNebulizing ? "Nebulización activa" : "Nebulización en reposo"}
+              {isNebulizing ? "Nebulización activa" : "Sin control"}
             </button>
           </div>
           <p
@@ -106,7 +106,7 @@ export default function CentinelaCaseCard({ project, index }: CentinelaCaseCardP
           >
             {isNebulizing
               ? "Nebulización representada sobre chancador primario y secundario. Ficha ilustrativa."
-              : "Sistema supresor en reposo. Activa la ficha para visualizar la nebulización en el chancador."}
+              : "Sistema supresor sin control activo. Activa la ficha para visualizar la nebulización en el chancador."}
           </p>
         </div>
       </div>

@@ -18,8 +18,6 @@ const SCRUB_TIME_CONSTANT_MS = 80;
 const SCRUB_SETTLE_EPSILON = 0.00035;
 /** Margen de encaje del cuadro para que la micro cámara nunca recorte el dron. */
 const SAFE_CONTAIN = 0.94;
-/** Fracción mínima del frame siguiente para superponerlo con blending continuo. */
-const BLEND_FRACTION_THRESHOLD = 0.05;
 /** Decodificación explícita escalonada para evitar tirones al iniciar el scroll. */
 const MAX_CONCURRENT_DECODES = 2;
 const DECODE_STAGGER_MS = 12;
@@ -284,47 +282,22 @@ function paintBackdrop(
   ctx.fillRect(0, 0, width, height);
 }
 
-interface FrameBlend {
-  base: HTMLImageElement;
-  next: HTMLImageElement | null;
-  fraction: number;
-}
-
 /**
- * Resuelve el frame base y el siguiente para blending continuo. Si alguno de
- * los dos aún no terminó de decodificarse, cae al frame cargado más cercano.
+ * Scrub nítido: devuelve el fotograma entero más cercano al playhead en lugar
+ * de superponer dos frames consecutivos. Así se evita la doble exposición
+ * durante el scroll; el cross-dissolve se conserva solo en la fase de relevo.
+ * Si el frame exacto aún no está decodificado, cae al cargado más cercano.
  */
-function resolveBlendedFrame(
+function resolveScrubFrame(
   store: Record<SequenceId, SequenceStore>,
   sequence: SequenceId,
   floatIndex: number
-): FrameBlend | null {
+): HTMLImageElement | null {
   const sequenceStore = store[sequence];
   if (sequenceStore.unavailable) return null;
 
-  const maxIndex = FRAME_COUNT - 1;
-  const clamped = clamp(floatIndex, 0, maxIndex);
-  const lower = Math.min(maxIndex, Math.floor(clamped));
-  const upper = Math.min(maxIndex, lower + 1);
-  const fraction = upper === lower ? 0 : clamp(clamped - lower, 0, 1);
-  const baseExact = sequenceStore.frames[lower];
-  const nextExact = upper !== lower ? sequenceStore.frames[upper] : null;
-
-  if (baseExact) {
-    return {
-      base: baseExact,
-      next: nextExact && fraction > BLEND_FRACTION_THRESHOLD ? nextExact : null,
-      fraction,
-    };
-  }
-
-  if (nextExact) {
-    return { base: nextExact, next: null, fraction: 0 };
-  }
-
-  // Fallback explícito cuando ninguno de los dos frames exactos está decodificado.
-  const nearest = resolveFrame(store, sequence, Math.round(clamped));
-  return nearest ? { base: nearest, next: null, fraction: 0 } : null;
+  const nearestIndex = Math.round(clamp(floatIndex, 0, FRAME_COUNT - 1));
+  return sequenceStore.frames[nearestIndex] ?? resolveFrame(store, sequence, nearestIndex);
 }
 
 /**
@@ -355,12 +328,12 @@ function drawContain(
 }
 
 /**
- * Frame-blending continuo: dibuja el frame base y, si la fracción decimal
- * supera 0.05, superpone el siguiente con globalAlpha = fracción.
+ * Dibuja el fotograma nítido sobre el fondo del tema y aplica la micro cámara.
+ * El fundido entre frames solo existe en el relevo Ensamble → Operación.
  */
 function paintFrame(
   ctx: CanvasRenderingContext2D,
-  frame: FrameBlend,
+  image: HTMLImageElement,
   width: number,
   height: number,
   camera: CameraMotion = CAMERA_NEUTRAL,
@@ -369,14 +342,7 @@ function paintFrame(
   ctx.save();
   paintBackdrop(ctx, width, height, palette);
   ctx.globalAlpha = 1;
-  drawContain(ctx, frame.base, width, height, camera);
-
-  if (frame.next && frame.fraction > BLEND_FRACTION_THRESHOLD) {
-    ctx.save();
-    ctx.globalAlpha = clamp(frame.fraction, 0, 1);
-    drawContain(ctx, frame.next, width, height, camera);
-    ctx.restore();
-  }
+  drawContain(ctx, image, width, height, camera);
   ctx.restore();
 }
 
@@ -869,14 +835,7 @@ export default function ScrollFrameStage({
       if (sample.phase === "estatico") {
         const image = resolveFrame(store, sample.sequence, sample.index);
         if (image) {
-          paintFrame(
-            ctx,
-            { base: image, next: null, fraction: 0 },
-            width,
-            height,
-            CAMERA_NEUTRAL,
-            palette
-          );
+          paintFrame(ctx, image, width, height, CAMERA_NEUTRAL, palette);
         } else {
           paintPlaceholder(
             ctx,
@@ -921,9 +880,9 @@ export default function ScrollFrameStage({
         return;
       }
 
-      const frame = resolveBlendedFrame(store, sample.sequence, sample.floatIndex);
-      if (frame) {
-        paintFrame(ctx, frame, width, height, camera, palette);
+      const image = resolveScrubFrame(store, sample.sequence, sample.floatIndex);
+      if (image) {
+        paintFrame(ctx, image, width, height, camera, palette);
       } else {
         paintPlaceholder(
           ctx,
@@ -936,7 +895,7 @@ export default function ScrollFrameStage({
           palette
         );
       }
-      syncHud(sample, frame !== null);
+      syncHud(sample, image !== null);
     };
 
     // Scrub suavizado: lerp/damping exponencial hacia el progreso real de scroll.

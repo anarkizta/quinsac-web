@@ -124,14 +124,14 @@ export const COVERAGE_MILESTONES = [
   {
     index: "01",
     tag: "Caso 01",
-    place: "Sierra Gorda · Antofagasta",
+    place: "Antofagasta · Sierra Gorda",
     href: "#proyecto-centinela",
     linkLabel: "Ver proyecto",
   },
   {
     index: "02",
     tag: "Caso 03",
-    place: "Hualpén · Biobío",
+    place: "Refinería · Centro",
     href: "#proyecto-enap",
     linkLabel: "Ver proyecto",
   },
