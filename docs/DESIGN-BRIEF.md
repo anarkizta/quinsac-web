@@ -89,7 +89,7 @@ Definidos en `src/app/globals.css` y expuestos a Tailwind con `@theme inline` (c
 - **Cambio clave de acento:** `--accent-text` y `--accent-border` pasan a `#1e5c37` (verde oscuro) para contraste; `--accent-lime` sigue `#82df26` solo en CTAs e indicadores; hover `#72ca18`.
 - Hairlines pasan a tintas oscuras: `rgba(18,22,26, .1 / .14 / .16 / .22 / .26)`.
 - Glows verdes reducidos aprox. a la mitad (`.16 / .05 / .14 / .04`).
-- Override específico: las clases `.text-zinc-100 … .text-zinc-600` se reescriben a tintas verdosas oscuras (`#121a15`, `#1e2a22`, `#2e3b33`, `#47564c`, `#66756b`, `#8a978f`) para conservar contraste. **No usar hex directos en texto nuevo**: usar `text-foreground`, `text-zinc-*` o `text-accent-text`.
+- Override específico: las clases `.text-zinc-100 … .text-zinc-600` se reescriben a tintas verdosas oscuras (`#121a15`, `#1e2a22`, `#2e3b33`, `#47564c`, `#56655b`, `#58675d`) para conservar contraste ≥ 4.5:1. **No usar hex directos en texto nuevo**: usar `text-foreground`, `text-zinc-*` o `text-accent-text`.
 - Funcionamiento: script inline en `<head>` lee `localStorage["quinsac-theme"]` o `prefers-color-scheme`, fija `data-theme` y `colorScheme` en `<html>` (por defecto oscuro); `ThemeToggle` usa `useSyncExternalStore` con `MutationObserver`. `themeObserver` en el canvas relee la paleta y repinta.
 
 ---
@@ -175,7 +175,7 @@ Implementado en `src/components/ScrollFrameStage.tsx` (`id="registro-visual"`, c
 | Fase | Rango | Comportamiento |
 |---|---|---|
 | `ensamble` | `0 → 0.46` | Scrub frame `001 → 096` con blending continuo. |
-| `relevo` | `0.46 → 0.54` | Cross-dissolve centrado entre ensamble 096 y operación 001 con `easeInOutCubic` + viñeta radial suave (`sin(π·mix)`). El indicador retrocede 100 % → 0 %. |
+| `relevo` | `0.46 → 0.54` | Deslizamiento horizontal de derecha a izquierda entre ensamble 096 y operación 001 con `easeInOutCubic`: diapositivas contiguas a ancho completo, sin cross-dissolve ni superposición de fotogramas. El indicador retrocede 100 % → 0 %. |
 | `operacion` | `0.54 → 1` | Scrub frame `001 → 096`. |
 | `estatico` | reduced-motion | Frame fijo índice `STATIC_FRAME_INDEX = 47`, HUD en `FIJO`, sin listeners de scroll. |
 
@@ -196,7 +196,7 @@ Implementado en `src/components/ScrollFrameStage.tsx` (`id="registro-visual"`, c
 
 ### HUD
 
-- Contenedor `pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-5 sm:p-7 lg:px-8 lg:pb-8 lg:pt-24 xl:px-10`, `aria-hidden="true"`, paneles `border-hairline bg-surface-80 backdrop-blur-sm`.
+- Contenedor `pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-5 pb-20 sm:p-7 sm:pb-20 lg:px-8 lg:pb-20 lg:pt-24 xl:px-10`, `aria-hidden="true"`, paneles `border-hairline bg-surface-80 backdrop-blur-sm`.
 - Superior izquierdo: "Registro aéreo · RPAS" + pista deslizante `.hud-scene-track` (3 columnas: `01 · Ensamble`, `02 · Operación`, `Encuadre estático`) en ventana `w-[172px] sm:w-[188px] overflow-hidden`.
 - Superior derecho (`hidden sm:block`): "Quinsac / Ficha RPAS" + "2 × 096 fotogramas".
 - Inferior izquierdo: "Fotograma" + contador único `F 001 / 096` (`frameLabelRef`, sin superposiciones).
@@ -205,8 +205,8 @@ Implementado en `src/components/ScrollFrameStage.tsx` (`id="registro-visual"`, c
 
 ### Callouts por etapa
 
-- Capa `.stage-callout` (`z-[15]`, `aria-hidden="true"`, `pointer-events-none`) entre el canvas y el HUD; 7 bloques `STAGE_CALLOUTS`: 3 de ensamble (Planificación / Montaje / Puesta en marcha), 1 de relevo y 3 de operación (Preparación / Ejecución / Continuidad), con copy tomado de la columna editorial existente.
-- `syncCallouts(sample)` se ejecuta dentro de `syncHud`: calcula el índice con `calloutIndexFor(displayedProgress)` y solo escribe `data-visible="true|false"` en los nodos (sin estado React). Solo anima `opacity` y `translate3d(0, 8px → 0)` en 240 ms `--ease-out-quint`; se oculta en `travel` y con reduced-motion queda todo en `false`.
+- Capa `.stage-callout` (`z-[15]`, `aria-hidden="true"`, `pointer-events-none`) entre el canvas y el HUD, anclada al rectángulo real del fotograma `contain` mediante variables `--stage-frame-left/top/width/height` calculadas en `applyCanvasSize`. 7 bloques `STAGE_CALLOUTS`: 3 de ensamble (Planificación / Montaje / Puesta en marcha), 1 de relevo y 3 de operación (Preparación / Ejecución / Continuidad), con copy tomado de la columna editorial existente.
+- `syncCallouts(sample)` se ejecuta dentro de `syncHud`: calcula el índice con `calloutIndexFor(displayedProgress)` y solo escribe `data-visible="true|false"` en los nodos (sin estado React). Solo anima `opacity` en 200 ms; no se traslada ni se oculta durante `travel`, por lo que se mantiene alineado al borde superior izquierdo del fotograma en todos los viewport. Con reduced-motion queda todo en `false`.
 
 ### Relevo de columnas (FLIP + 3 tiempos)
 
@@ -229,7 +229,7 @@ Implementado en `src/components/ScrollFrameStage.tsx` (`id="registro-visual"`, c
 
 ### Barrido y estela
 
-- `.stage-sweep`: barrido direccional de scroll durante el relevo. `--stage-sweep-x` va de `-100 %` a `+100 %` con `mix`; `--stage-sweep-opacity = sin(π·mix)·0.85`. Haz de 18 % de ancho con gradiente lima al 14 % y línea de 1 px `#82df26`. Se oculta (`opacity:0`) durante `travel`.
+- `.stage-sweep`: barrido direccional de scroll durante el relevo. `--stage-sweep-x` va de `0 %` a `-100 %` con `mix` (derecha → izquierda, igual que los fotogramas); `--stage-sweep-opacity = sin(π·mix)·0.85`. Haz de 18 % de ancho con gradiente lima al 14 % y línea de 1 px `#82df26`. Se oculta (`opacity:0`) durante `travel`.
 - `.stage-trail` (visible solo en `travel`): `.stage-trail-edge` de 2 px con gradiente vertical lima, animación `stage-trail-sweep` (`480ms × pace`, `cubic-bezier(0.65,0,0.35,1)`) que recorre de `-2px` a `105vw` con fades, más estela de hasta `min(30vw, 280px)` con gradiente lima al 7 %.
 - Marcos `.stage-split-frame-*`: borde hairline `inset-4` con barra lima de 16 px y cuadrado de 1.5 px; el de ensamble arriba-izquierda, el de operación abajo-derecha; cruzan opacidad y `±22px` (560 ms / 320 ms).
 
@@ -247,7 +247,7 @@ Implementado en `src/components/ScrollFrameStage.tsx` (`id="registro-visual"`, c
   - **JS:** `ScrollFrameStage` salta a fase `estatico` (frame 47), sin listeners de scroll/resize, sin WAAPI y sin inercia; el `layoutState` se fija directo en `estatico`. `RevealController` revela todo y no añade `.js-reveal`. Escucha cambios en caliente de la preferencia.
 - **Semántica:** un `h1`, `h2` por capítulo, `h3` por subsección, `h4` por tarjeta; decoraciones con `aria-hidden="true"`; `aria-label` en regiones y `<canvas>`; skip link; menú móvil con `aria-expanded`/`aria-controls`.
 - **Contraste:** los niveles `text-zinc-500` y `text-zinc-600` se sobrescriben en `globals.css` (oscuro `#8f9ba3`/`#849098`; claro `#56655b`/`#58675d`) para mantener ≥ 4.5:1 sobre superficies; el tema claro conserva la escala verdosa. Las listas de descripción (`<dl>`) deben contener solo `<dt>`/`<dd>` directos dentro de cada `<div>` agrupador.
-- **Callouts en móvil:** `.stage-callout` muestra solo código y título bajo `sm` (el detalle aparece desde `sm`); el HUD inferior reserva `pb-20` para no chocar con `ThemeToggle`.
+- **Callouts en móvil:** `.stage-callout` se ancla al borde superior izquierdo del fotograma real (no al contenedor completo) y muestra solo código y título bajo `sm` (el detalle aparece desde `sm`); el HUD inferior reserva `pb-20` para no chocar con `ThemeToggle`.
 
 ---
 

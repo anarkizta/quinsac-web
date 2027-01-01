@@ -299,23 +299,14 @@ body {
   transform: translate3d(-66.6667%, 0, 0);
 }
 
-/* Callouts por etapa sobre el visor: solo opacity/transform, activados por data-visible. */
+/* Callouts por etapa anclados al marco del fotograma: solo opacity, sin desplazarse. */
 .stage-callout {
   opacity: 0;
-  transform: translate3d(0, 8px, 0);
-  transition:
-    opacity 240ms var(--ease-out-quint),
-    transform 240ms var(--ease-out-quint);
+  transition: opacity 200ms ease;
 }
 
 .stage-callout[data-visible="true"] {
   opacity: 1;
-  transform: translate3d(0, 0, 0);
-}
-
-[data-stage-scroll][data-stage-transition="travel"] .stage-callout {
-  opacity: 0;
-  transform: translate3d(0, 4px, 0);
 }
 
 /* Barrido direccional del relevo: haz hairline lima de izquierda a derecha. */
@@ -345,9 +336,9 @@ body {
   content: "";
   position: absolute;
   inset-block: 0;
-  right: 0;
+  left: 100%;
   width: 18%;
-  background: linear-gradient(90deg, transparent, rgba(130, 223, 38, 0.14));
+  background: linear-gradient(90deg, rgba(130, 223, 38, 0.14), transparent);
 }
 
 .stage-sweep-beam::after {
@@ -758,7 +749,6 @@ body {
   .stage-mode-operacion,
   .stage-split-frame-ensamble,
   .stage-split-frame-operacion,
-  .stage-callout,
   .stage-visual-frame,
   .stage-editorial-col,
   .stage-editorial-col > *,

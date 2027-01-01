@@ -7,7 +7,9 @@ import NextImage from "next/image";
 const FRAME_COUNT = 96;
 /** Scrub completo de ensamble (001..096): 0 → 0.46 del scroll. */
 const ENSAMBLE_END = 0.46;
-/** Fin del relevo breve (0.46 → 0.54); después arranca el scrub de operación. */
+/** Punto único del relevo (0.46 → 0.54) que dispara el cambio de lado. */
+const RELEVO_SPLIT = 0.5;
+/** Fin de la ventana de relevo (0.54); después arranca el scrub de operación. */
 const RELEVO_END = 0.54;
 /** Fotograma fijo usado cuando el usuario prefiere movimiento reducido. */
 const STATIC_FRAME_INDEX = 47;
@@ -23,6 +25,8 @@ const SCRUB_TIME_CONSTANT_MS = 80;
 const SCRUB_SETTLE_EPSILON = 0.00035;
 /** Margen de encaje del cuadro para que la micro cámara nunca recorte el dron. */
 const SAFE_CONTAIN = 0.94;
+/** Proporción nativa de los fotogramas (1440×810 / 960×540). */
+const FRAME_ASPECT = 1440 / 810;
 /** Decodificación explícita escalonada para evitar tirones al iniciar el scroll. */
 const MAX_CONCURRENT_DECODES = 2;
 const DECODE_STAGGER_MS = 12;
@@ -104,10 +108,8 @@ interface StageTransition {
   fromIndex: number;
   toSequence: SequenceId;
   toIndex: number;
-  /** Mezcla del cross-dissolve (0 → 1, con easing). */
+  /** Avance del relevo (0 → 1, con easing): desplazamiento horizontal sin solape. */
   mix: number;
-  /** Avance amortiguado del desplazamiento horizontal (0 → 1). */
-  shift: number;
 }
 
 interface StageSample {
@@ -120,8 +122,6 @@ interface StageSample {
   floatIndex: number;
   /** Avance mostrado por el indicador (0 → 1). */
   sequenceProgress: number;
-  /** Datos del relevo cuando phase === "relevo". */
-  transition: StageTransition | null;
 }
 
 interface CameraMotion {
@@ -161,13 +161,17 @@ const frameFile = (
 
 const padIndex = (value: number) => String(value).padStart(3, "0");
 
-/** Devuelve el callout activo (0..6) según el progreso continuo del scrub. */
-function calloutIndexFor(progress: number): number {
+/** Devuelve el callout activo (0..6) según el progreso y el lado real del visor. */
+function calloutIndexFor(progress: number, side: "ensamble" | "operacion"): number {
   const p = clamp(progress, 0, 1);
   if (p < ENSAMBLE_END) {
     return Math.min(2, Math.floor(p / (ENSAMBLE_END / 3)));
   }
-  if (p < RELEVO_END) return 3;
+  if (p < RELEVO_END) {
+    // El callout de relevo vive solo en el lado de ensamble; al cruzar de lado
+    // aparece el primer callout de operación con título y texto propios.
+    return side === "operacion" ? 4 : 3;
+  }
   const operationSpan = 1 - RELEVO_END;
   return 4 + Math.min(2, Math.floor((p - RELEVO_END) / (operationSpan / 3)));
 }
@@ -175,11 +179,7 @@ function calloutIndexFor(progress: number): number {
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
-/** Curva del relevo: arranque y cierre suaves, sin cortes en los extremos. */
-const easeInOutCubic = (value: number) =>
-  value < 0.5 ? 4 * value * value * value : 1 - Math.pow(-2 * value + 2, 3) / 2;
-
-/** Curva de asentamiento para el desplazamiento horizontal del relevo. */
+/** Curva del relevo: salida rápida y asentamiento limpio, tipo navegación. */
 const easeOutCubic = (value: number) => 1 - Math.pow(1 - value, 3);
 
 /** Damping exponencial independiente de los FPS (lerp estable). */
@@ -227,10 +227,15 @@ function createStore(): Record<SequenceId, SequenceStore> {
 /**
  * Traduce el progreso de scroll a una etapa visual:
  * 1. Ensamble (001..096) con su propio avance continuo.
- * 2. Relevo 0.46 → 0.54: cross-dissolve centrado con viñeta suave.
+ * 2. Relevo 0.46 → 0.54: el fotograma queda fijo en el borde de cada secuencia;
+ *    el cambio de lado se anima aparte en un tiempo corto y fijo.
  * 3. Operación (001..096) con su propio avance continuo.
  */
-function sampleStage(progress: number, reducedMotion: boolean): StageSample {
+function sampleStage(
+  progress: number,
+  reducedMotion: boolean,
+  relevoSide: SequenceId = "ensamble"
+): StageSample {
   if (reducedMotion) {
     return {
       phase: "estatico",
@@ -238,7 +243,6 @@ function sampleStage(progress: number, reducedMotion: boolean): StageSample {
       index: STATIC_FRAME_INDEX,
       floatIndex: STATIC_FRAME_INDEX,
       sequenceProgress: 0,
-      transition: null,
     };
   }
 
@@ -253,32 +257,18 @@ function sampleStage(progress: number, reducedMotion: boolean): StageSample {
       index: Math.round(floatIndex),
       floatIndex,
       sequenceProgress,
-      transition: null,
     };
   }
 
   if (p < RELEVO_END) {
-    const raw = clamp((p - ENSAMBLE_END) / (RELEVO_END - ENSAMBLE_END), 0, 1);
-    const mix = easeInOutCubic(raw);
-    const shift = easeOutCubic(raw);
-    const enteringOperation = raw >= 0.5;
-    const floatIndex = enteringOperation ? 0 : FRAME_COUNT - 1;
-
+    const operationSide = relevoSide === "operacion";
+    const floatIndex = operationSide ? 0 : FRAME_COUNT - 1;
     return {
       phase: "relevo",
-      sequence: enteringOperation ? "operacion" : "ensamble",
-      index: enteringOperation ? 0 : FRAME_COUNT - 1,
+      sequence: relevoSide,
+      index: floatIndex,
       floatIndex,
-      // El indicador recorre 100% → 0% durante el relevo y conecta con 0% de operación.
-      sequenceProgress: 1 - mix,
-      transition: {
-        fromSequence: "ensamble",
-        fromIndex: FRAME_COUNT - 1,
-        toSequence: "operacion",
-        toIndex: 0,
-        mix,
-        shift,
-      },
+      sequenceProgress: operationSide ? 0 : 1,
     };
   }
 
@@ -290,7 +280,6 @@ function sampleStage(progress: number, reducedMotion: boolean): StageSample {
     index: Math.round(floatIndex),
     floatIndex,
     sequenceProgress,
-    transition: null,
   };
 }
 
@@ -434,9 +423,24 @@ function paintFrame(
 }
 
 /**
- * Relevo 01 Ensamble → 02 Operación: cross-dissolve centrado del dron con una
- * viñeta suave hacia el fondo. El desplazamiento espacial vive en el HUD y en
- * el marco editorial, nunca sobre el chasis del dron en el canvas.
+ * Caja que ocupa el fotograma "contain" dentro del canvas. Permite anclar los
+ * callouts al borde real de la imagen en cualquier viewport.
+ */
+function frameBoundsFor(width: number, height: number) {
+  const fittedWidth = Math.min(width, height * FRAME_ASPECT) * SAFE_CONTAIN;
+  const fittedHeight = fittedWidth / FRAME_ASPECT;
+  return {
+    left: (width - fittedWidth) / 2,
+    top: (height - fittedHeight) / 2,
+    width: fittedWidth,
+    height: fittedHeight,
+  };
+}
+
+/**
+ * Relevo 01 Ensamble → 02 Operación: ambos fotogramas se desplazan de derecha
+ * a izquierda como diapositivas contiguas. Nunca se superponen ni se mezclan
+ * con alpha, así se distinguen ensamble y operación en todo momento.
  */
 function paintRelevo(
   ctx: CanvasRenderingContext2D,
@@ -448,46 +452,26 @@ function paintRelevo(
   camera: CameraMotion,
   palette: CanvasPalette = FALLBACK_CANVAS_PALETTE
 ) {
-  ctx.save();
-  paintBackdrop(ctx, width, height, palette);
+  // Si falta una de las dos secuencias, mantiene el fotograma disponible sin fundidos.
+  if (!fromImage || !toImage) {
+    const image = toImage ?? fromImage;
+    if (image) paintFrame(ctx, image, width, height, camera, palette);
+    else paintBackdrop(ctx, width, height, palette);
+    return;
+  }
 
   const mix = clamp(transition.mix, 0, 1);
+  const offset = mix * width;
 
-  if (fromImage) {
+  const paintSlide = (image: HTMLImageElement, translateX: number) => {
     ctx.save();
-    // Si la entrante ya está lista, el dissolve clásico la superpone con alpha = mix.
-    ctx.globalAlpha = toImage ? 1 : 1 - mix;
-    drawContain(ctx, fromImage, width, height, camera);
+    ctx.translate(translateX, 0);
+    paintFrame(ctx, image, width, height, camera, palette);
     ctx.restore();
-  }
+  };
 
-  if (toImage) {
-    ctx.save();
-    ctx.globalAlpha = mix;
-    drawContain(ctx, toImage, width, height, camera);
-    ctx.restore();
-  }
-
-  // Viñeta suave hacia el fondo (#12161A en oscuro) que acompaña el relevo.
-  const vignetteStrength = Math.sin(Math.PI * mix);
-  if (vignetteStrength > 0.002) {
-    const cx = width / 2;
-    const cy = height / 2;
-    const inner = Math.min(width, height) * 0.34;
-    const outer = Math.max(width, height) * 0.78;
-    const vignette = ctx.createRadialGradient(cx, cy, inner, cx, cy, outer);
-    vignette.addColorStop(0, palette.glowFade);
-    vignette.addColorStop(0.55, palette.glowFade);
-    vignette.addColorStop(1, palette.backdrop);
-
-    ctx.save();
-    ctx.globalAlpha = clamp(vignetteStrength * 0.9, 0, 1);
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, width, height);
-    ctx.restore();
-  }
-
-  ctx.restore();
+  paintSlide(fromImage, -offset);
+  paintSlide(toImage, width - offset);
 }
 
 /** Respaldo estático en canvas cuando faltan medios o aún no hay fotogramas. */
@@ -664,6 +648,12 @@ export default function ScrollFrameStage({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
+
+      const bounds = frameBoundsFor(width, height);
+      section.style.setProperty("--stage-frame-left", `${bounds.left.toFixed(2)}px`);
+      section.style.setProperty("--stage-frame-top", `${bounds.top.toFixed(2)}px`);
+      section.style.setProperty("--stage-frame-width", `${bounds.width.toFixed(2)}px`);
+      section.style.setProperty("--stage-frame-height", `${bounds.height.toFixed(2)}px`);
     };
 
     const clearLayoutTimers = () => {
@@ -876,7 +866,8 @@ export default function ScrollFrameStage({
       }
 
       sweepActive = true;
-      const sweepX = `${(-100 + mix * 200).toFixed(2)}%`;
+      // Acompaña el relevo de derecha a izquierda, igual que los fotogramas.
+      const sweepX = `${(-mix * 100).toFixed(2)}%`;
       const sweepOpacity = (Math.sin(Math.PI * mix) * 0.85).toFixed(3);
 
       if (sweepX !== lastSweepX) {
@@ -1326,6 +1317,10 @@ export default function ScrollFrameStage({
         stageRoot.style.removeProperty("--stage-sweep-x");
         stageRoot.style.removeProperty("--stage-sweep-opacity");
       }
+      section.style.removeProperty("--stage-frame-left");
+      section.style.removeProperty("--stage-frame-top");
+      section.style.removeProperty("--stage-frame-width");
+      section.style.removeProperty("--stage-frame-height");
       for (const image of inFlight) {
         image.onload = null;
         image.onerror = null;
@@ -1403,10 +1398,16 @@ export default function ScrollFrameStage({
           visualizar la secuencia.
         </canvas>
 
-        {/* Callouts por etapa: se activan desde el scrub sin estado de React. */}
+        {/* Callouts por etapa: anclados al borde real del fotograma en todo viewport. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[15]"
+          className="pointer-events-none absolute z-[15]"
+          style={{
+            left: "var(--stage-frame-left, 0px)",
+            top: "var(--stage-frame-top, 0px)",
+            width: "var(--stage-frame-width, 100%)",
+            height: "var(--stage-frame-height, 100%)",
+          }}
         >
           {STAGE_CALLOUTS.map((callout, index) => (
             <div
@@ -1416,7 +1417,7 @@ export default function ScrollFrameStage({
               }}
               data-callout={callout.id}
               data-visible="false"
-              className="stage-callout absolute left-5 top-[18%] max-w-[15rem] border border-hairline bg-surface-80 px-3 py-2.5 backdrop-blur-sm sm:left-7 sm:top-[20%] sm:max-w-[17rem] sm:px-3.5 sm:py-3 lg:left-8 lg:top-[40%] xl:left-10"
+              className="stage-callout absolute left-3 top-3 max-w-[calc(100%-1.5rem)] border border-hairline bg-surface-80 px-3 py-2.5 backdrop-blur-sm sm:left-4 sm:top-4 sm:max-w-[17rem] sm:px-3.5 sm:py-3"
             >
               <p
                 className="text-[9px] uppercase tracking-[0.24em] text-zinc-500"
