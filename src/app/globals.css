@@ -126,6 +126,15 @@ body {
     color 250ms ease;
 }
 
+/* Tema oscuro: los grises más apagados se elevan para mantener >= 4.5:1 sobre superficie elevada. */
+.text-zinc-500 {
+  color: #8f9ba3;
+}
+
+.text-zinc-600 {
+  color: #849098;
+}
+
 /* En tema claro, la escala zinc pasa a tintas verdosas oscuras para conservar contraste. */
 :root[data-theme="light"] .text-zinc-100 {
   color: #121a15;
@@ -144,11 +153,11 @@ body {
 }
 
 :root[data-theme="light"] .text-zinc-500 {
-  color: #66756b;
+  color: #56655b;
 }
 
 :root[data-theme="light"] .text-zinc-600 {
-  color: #8a978f;
+  color: #58675d;
 }
 
 .theme-toggle {
@@ -288,6 +297,25 @@ body {
 [data-stage-scroll][data-stage-state="estatico"]
   :is(.hud-scene-track, .hud-phase-track) {
   transform: translate3d(-66.6667%, 0, 0);
+}
+
+/* Callouts por etapa sobre el visor: solo opacity/transform, activados por data-visible. */
+.stage-callout {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  transition:
+    opacity 240ms var(--ease-out-quint),
+    transform 240ms var(--ease-out-quint);
+}
+
+.stage-callout[data-visible="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+[data-stage-scroll][data-stage-transition="travel"] .stage-callout {
+  opacity: 0;
+  transform: translate3d(0, 4px, 0);
 }
 
 /* Barrido direccional del relevo: haz hairline lima de izquierda a derecha. */
@@ -687,6 +715,7 @@ body {
   .stage-split-frame-operacion,
   .hud-scene-track,
   .hud-phase-track,
+  .stage-callout,
   .stage-visual-frame,
   .stage-editorial-col,
   .stage-editorial-col > *,
@@ -729,6 +758,7 @@ body {
   .stage-mode-operacion,
   .stage-split-frame-ensamble,
   .stage-split-frame-operacion,
+  .stage-callout,
   .stage-visual-frame,
   .stage-editorial-col,
   .stage-editorial-col > *,

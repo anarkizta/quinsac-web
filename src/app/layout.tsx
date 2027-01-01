@@ -60,6 +60,22 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>
+        <link
+          rel="preload"
+          as="image"
+          href="/frames/ensamble/sm/frame_001.webp"
+          media="(max-width: 1023px)"
+          type="image/webp"
+          fetchPriority="high"
+        />
+        <link
+          rel="preload"
+          as="image"
+          href="/frames/ensamble/frame_001.webp"
+          media="(min-width: 1024px)"
+          type="image/webp"
+          fetchPriority="high"
+        />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">

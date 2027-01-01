@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import NextImage from "next/image";
 
 /** Fotogramas por secuencia: frame_001.webp … frame_096.webp */
 const FRAME_COUNT = 96;
@@ -10,6 +11,10 @@ const ENSAMBLE_END = 0.46;
 const RELEVO_END = 0.54;
 /** Fotograma fijo usado cuando el usuario prefiere movimiento reducido. */
 const STATIC_FRAME_INDEX = 47;
+/** Ráfaga inicial obligatoria: frame 0 + primeros 14 fotogramas de ensamble. */
+const INITIAL_BURST_COUNT = 15;
+/** Fotogramas de operación listos antes de llegar al relevo. */
+const RELEVO_PREROLL_COUNT = 6;
 /** Límite de descargas simultáneas para no saturar red ni hilo principal. */
 const MAX_CONCURRENT_LOADS = 6;
 /** Constante de suavizado del scrub (ms): menor = respuesta más inmediata. */
@@ -25,6 +30,69 @@ const DECODE_STAGGER_MS = 12;
 const SEQUENCES = ["ensamble", "operacion"] as const;
 type SequenceId = (typeof SEQUENCES)[number];
 type Phase = "ensamble" | "relevo" | "operacion" | "estatico";
+type FrameVariant = "hd" | "sm";
+
+interface StageCallout {
+  id: string;
+  code: string;
+  title: string;
+  detail: string;
+}
+
+/**
+ * Callouts por etapa sobre el visor. Reutilizan el copy ya publicado en la
+ * columna editorial y se activan por rango de progreso sin estado de React.
+ */
+const STAGE_CALLOUTS: readonly StageCallout[] = [
+  {
+    id: "ensamble-planificacion",
+    code: "01 · Ensamble",
+    title: "Planificación",
+    detail:
+      "Lectura de planos, coordinación de especialidades y plan de intervención antes de movilizar recursos.",
+  },
+  {
+    id: "ensamble-montaje",
+    code: "01 · Ensamble",
+    title: "Montaje",
+    detail:
+      "Montaje mecánico, eléctrico e instrumentación con control de calidad en cada interfaz.",
+  },
+  {
+    id: "ensamble-puesta-en-marcha",
+    code: "01 · Ensamble",
+    title: "Puesta en marcha",
+    detail:
+      "Certificación y acompañamiento para sostener la operación en el tiempo.",
+  },
+  {
+    id: "relevo",
+    code: "Relevo",
+    title: "Ensamble → Operación",
+    detail: "Secuencia · Ensamble 001–096 → Relevo → Operación 001–096.",
+  },
+  {
+    id: "operacion-preparacion",
+    code: "02 · Operación",
+    title: "Preparación",
+    detail:
+      "Lectura de planos, coordinación de especialidades y plan de intervención antes de movilizar recursos.",
+  },
+  {
+    id: "operacion-ejecucion",
+    code: "02 · Operación",
+    title: "Ejecución",
+    detail:
+      "Montaje mecánico, eléctrico e instrumentación con control de calidad en cada interfaz.",
+  },
+  {
+    id: "operacion-continuidad",
+    code: "02 · Operación",
+    title: "Continuidad",
+    detail:
+      "Puesta en marcha, certificación y acompañamiento para sostener la operación en el tiempo.",
+  },
+];
 
 interface SequenceStore {
   frames: Array<HTMLImageElement | null>;
@@ -80,10 +148,29 @@ const CANVAS_MONO_FONT =
   "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 const monoStyle: CSSProperties = { fontFamily: MONO_FONT };
 
-const frameFile = (sequence: SequenceId, index: number) =>
-  `/frames/${sequence}/frame_${String(index + 1).padStart(3, "0")}.webp`;
+const frameFile = (
+  sequence: SequenceId,
+  index: number,
+  variant: FrameVariant = "hd"
+) => {
+  const file = `frame_${String(index + 1).padStart(3, "0")}.webp`;
+  return variant === "sm"
+    ? `/frames/${sequence}/sm/${file}`
+    : `/frames/${sequence}/${file}`;
+};
 
 const padIndex = (value: number) => String(value).padStart(3, "0");
+
+/** Devuelve el callout activo (0..6) según el progreso continuo del scrub. */
+function calloutIndexFor(progress: number): number {
+  const p = clamp(progress, 0, 1);
+  if (p < ENSAMBLE_END) {
+    return Math.min(2, Math.floor(p / (ENSAMBLE_END / 3)));
+  }
+  if (p < RELEVO_END) return 3;
+  const operationSpan = 1 - RELEVO_END;
+  return 4 + Math.min(2, Math.floor((p - RELEVO_END) / (operationSpan / 3)));
+}
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
@@ -486,6 +573,7 @@ export default function ScrollFrameStage({
   const frameLabelRef = useRef<HTMLParagraphElement>(null);
   const percentLabelRef = useRef<HTMLSpanElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
+  const calloutRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -510,6 +598,16 @@ export default function ScrollFrameStage({
     const store = createStore();
     const inFlight = new Set<HTMLImageElement>();
     const viewport = { width: 0, height: 0 };
+    // Móvil/tablet (<1024 px) usa la secuencia 960×540 para reducir memoria de decodificación.
+    const frameVariant: FrameVariant = window.matchMedia("(max-width: 1023px)").matches
+      ? "sm"
+      : "hd";
+    section.dataset.frameVariant = frameVariant;
+    // Limpia callouts de una ejecución previa (p. ej. al activar reduced-motion en caliente).
+    for (const node of calloutRefs.current) {
+      if (node) node.dataset.visible = "false";
+    }
+    let activeCallout = -2;
 
     let cancelled = false;
     let rafId = 0;
@@ -821,6 +919,22 @@ export default function ScrollFrameStage({
       section.dataset.reducedMotion = String(reducedMotion);
       syncStageLayoutState(sample);
       syncSweep(sample);
+      syncCallouts(sample);
+    };
+
+    /** Activa un único callout por etapa; en movimiento reducido no se muestran. */
+    const syncCallouts = (sample: StageSample) => {
+      const next =
+        reducedMotion || sample.phase === "estatico"
+          ? -1
+          : calloutIndexFor(displayedProgress);
+      if (next === activeCallout) return;
+      activeCallout = next;
+      const nodes = calloutRefs.current;
+      for (let index = 0; index < nodes.length; index += 1) {
+        const node = nodes[index];
+        if (node) node.dataset.visible = index === next ? "true" : "false";
+      }
     };
 
     const paint = () => {
@@ -1011,9 +1125,15 @@ export default function ScrollFrameStage({
     if (reducedMotion) {
       enqueue("ensamble", STATIC_FRAME_INDEX);
     } else {
-      // Fotogramas clave de ambas secuencias antes del precargado de fondo.
-      enqueue("ensamble", 0);
-      enqueue("operacion", 0);
+      // Ráfaga inicial: frame 0 y los primeros 15 fotogramas de ensamble visibles cuanto antes.
+      for (let index = 0; index < INITIAL_BURST_COUNT; index += 1) {
+        enqueue("ensamble", index);
+      }
+      // Entrada de operación lista antes del relevo.
+      for (let index = 0; index < RELEVO_PREROLL_COUNT; index += 1) {
+        enqueue("operacion", index);
+      }
+      // Fotogramas clave y resto de ambas secuencias en segundo plano.
       enqueue("ensamble", FRAME_COUNT - 1);
       enqueue("operacion", FRAME_COUNT - 1);
       for (const sequence of SEQUENCES) {
@@ -1039,6 +1159,10 @@ export default function ScrollFrameStage({
         const distance = Math.abs(task.index - focusIndex);
         score += Math.max(0, 3000 - distance * 60);
       }
+
+      // La ráfaga inicial y la entrada de operación se adelantan al precargado lejano.
+      if (task.sequence === "ensamble" && task.index < INITIAL_BURST_COUNT) score += 800;
+      if (task.sequence === "operacion" && task.index < RELEVO_PREROLL_COUNT) score += 2200;
 
       if (task.index === 0) score += 1200;
       else if (task.index === FRAME_COUNT - 1) score += 600;
@@ -1159,7 +1283,7 @@ export default function ScrollFrameStage({
         flushDecodeQueue();
       };
       image.onerror = () => settle(false);
-      image.src = frameFile(sequence, index);
+      image.src = frameFile(sequence, index, frameVariant);
     }
 
     applyCanvasSize();
@@ -1215,7 +1339,7 @@ export default function ScrollFrameStage({
       ref={sectionRef}
       id={id}
       aria-label="Registro visual aéreo del proceso de ensamble y operación con dron"
-      className={`relative h-[260svh] min-h-[1500px] w-full bg-background lg:sticky lg:top-0 lg:h-svh lg:min-h-0 lg:self-start ${className}`.trim()}
+      className={`relative h-[360svh] min-h-[1500px] w-full bg-background lg:sticky lg:top-0 lg:h-svh lg:min-h-0 lg:self-start ${className}`.trim()}
     >
       <div className="stage-visual-frame sticky top-16 h-[calc(100svh-4rem)] min-h-[420px] w-full overflow-hidden border-y border-hairline bg-background lg:static lg:h-full lg:min-h-0 lg:w-[calc(100%-0.75rem)] lg:border-y-0">
         <div className="stage-visual-content relative h-full w-full">
@@ -1247,6 +1371,28 @@ export default function ScrollFrameStage({
           </div>
         </div>
 
+        {/* Poster estático: cubre la espera de hidratación y el modo sin JavaScript. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-[3%] z-[1]"
+        >
+          <picture>
+            <source
+              media="(max-width: 1023px)"
+              srcSet="/frames/ensamble/sm/frame_047.webp"
+              type="image/webp"
+            />
+            <NextImage
+              src="/frames/ensamble/frame_047.webp"
+              alt=""
+              fill
+              unoptimized
+              sizes="(max-width: 1023px) 100vw, 58vw"
+              className="object-contain"
+            />
+          </picture>
+        </div>
+
         <canvas
           ref={canvasRef}
           role="img"
@@ -1257,10 +1403,41 @@ export default function ScrollFrameStage({
           visualizar la secuencia.
         </canvas>
 
+        {/* Callouts por etapa: se activan desde el scrub sin estado de React. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[15]"
+        >
+          {STAGE_CALLOUTS.map((callout, index) => (
+            <div
+              key={callout.id}
+              ref={(node) => {
+                calloutRefs.current[index] = node;
+              }}
+              data-callout={callout.id}
+              data-visible="false"
+              className="stage-callout absolute left-5 top-[18%] max-w-[15rem] border border-hairline bg-surface-80 px-3 py-2.5 backdrop-blur-sm sm:left-7 sm:top-[20%] sm:max-w-[17rem] sm:px-3.5 sm:py-3 lg:left-8 lg:top-[40%] xl:left-10"
+            >
+              <p
+                className="text-[9px] uppercase tracking-[0.24em] text-zinc-500"
+                style={monoStyle}
+              >
+                {callout.code}
+              </p>
+              <p className="mt-1.5 text-sm font-semibold tracking-[-0.01em] text-foreground">
+                {callout.title}
+              </p>
+              <p className="mt-1.5 hidden text-[11px] leading-5 text-zinc-400 sm:block">
+                {callout.detail}
+              </p>
+            </div>
+          ))}
+        </div>
+
         {/* HUD editorial sobre el lienzo */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-5 sm:p-7 lg:px-8 lg:pb-8 lg:pt-24 xl:px-10"
+          className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-5 pb-20 sm:p-7 sm:pb-20 lg:px-8 lg:pb-20 lg:pt-24 xl:px-10"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="border border-hairline bg-surface-80 px-3 py-2.5 backdrop-blur-sm sm:px-4">

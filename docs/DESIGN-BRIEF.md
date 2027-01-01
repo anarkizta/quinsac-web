@@ -41,7 +41,9 @@ Documento de traspaso para que otra IA agregue contenido respetando la estética
 ### Medios
 
 - Logo: `public/brand/logo-quinsac.png` (`894×279`).
-- Fotogramas: `public/frames/ensamble/frame_001.webp … frame_096.webp` y `public/frames/operacion/frame_001.webp … frame_096.webp` (96 por secuencia).
+- Fotogramas: `public/frames/ensamble/frame_001.webp … frame_096.webp` y `public/frames/operacion/frame_001.webp … frame_096.webp` (96 por secuencia, 1440×810) más variante móvil `public/frames/<secuencia>/sm/frame_001.webp … frame_096.webp` (96 por secuencia, 960×540) para viewports `<1024 px`.
+- Poster estático: `<picture>` bajo el canvas con `sm/frame_047.webp` para `<1024 px` y `frame_047.webp` para escritorio (cubre la pre-hidratación y el modo sin JavaScript sin descargar el HD en móvil).
+- `next.config.ts` aplica `Cache-Control: public, max-age=604800, stale-while-revalidate=86400` a `/frames/*`, `/proyectos/*` y `/brand/*`.
 - Proyectos: `public/proyectos/centinela.jpg`, `codelco.jpg`, `enap.jpg`.
 - Videos fuente en raíz (no servidos): `ensamble.mp4`, `operacion.mp4`.
 
@@ -161,9 +163,11 @@ Implementado en `src/components/ScrollFrameStage.tsx` (`id="registro-visual"`, c
 
 ### Estructura y responsive
 
-- `<section>` raíz: móvil `h-[260svh] min-h-[1500px]`; desktop `lg:sticky lg:top-0 lg:h-svh lg:min-h-0 lg:self-start`.
+- `<section>` raíz: móvil `h-[360svh] min-h-[1500px]`; desktop `lg:sticky lg:top-0 lg:h-svh lg:min-h-0 lg:self-start`.
 - `.stage-visual-frame`: `sticky top-16 h-[calc(100svh-4rem)] min-h-[420px]` en móvil; `lg:static lg:h-full lg:w-[calc(100%-0.75rem)] lg:border-y-0`.
-- Dentro: `.stage-visual-content` → respaldo estático (glow radial + grilla 72 px + marco hairline + texto "Registro aéreo · Dron / Ensamble / Operación") + `<canvas role="img">` + HUD.
+- Dentro: `.stage-visual-content` → respaldo estático (glow radial + grilla 72 px + marco hairline + texto "Registro aéreo · Dron / Ensamble / Operación") + poster estático (`next/image`, `frame_047.webp`, `unoptimized`) + `<canvas role="img">` + capa de callouts `.stage-callout` + HUD.
+- `src/app/layout.tsx` precarga `frame_001.webp` con dos `<link rel="preload" media>`: `sm/` para `max-width: 1023px` y `hd` para `min-width: 1024px`.
+- `data-frame-variant="hd|sm"` expuesto en la sección: `sm` si `matchMedia("(max-width: 1023px)")` al montar (reduce memoria de decodificación ~56 % en móvil).
 - En móvil la columna editorial va después del visor (`order-2` vs `order-1`), sin sticky de columnas; `overflowX = 0`.
 
 ### Fases de scroll (`p ∈ [0,1]`)
@@ -175,7 +179,7 @@ Implementado en `src/components/ScrollFrameStage.tsx` (`id="registro-visual"`, c
 | `operacion` | `0.54 → 1` | Scrub frame `001 → 096`. |
 | `estatico` | reduced-motion | Frame fijo índice `STATIC_FRAME_INDEX = 47`, HUD en `FIJO`, sin listeners de scroll. |
 
-- Constantes: `FRAME_COUNT=96`, `ENSAMBLE_END=0.46`, `RELEVO_END=0.54`, `SCRUB_TIME_CONSTANT_MS=80`, `SCRUB_SETTLE_EPSILON=0.00035`, `MAX_CONCURRENT_LOADS=6`, `MAX_CONCURRENT_DECODES=2`, `DECODE_STAGGER_MS=12`, `BLEND_FRACTION_THRESHOLD=0.05`, `SAFE_CONTAIN=0.94`.
+- Constantes: `FRAME_COUNT=96`, `ENSAMBLE_END=0.46`, `RELEVO_END=0.54`, `INITIAL_BURST_COUNT=15`, `RELEVO_PREROLL_COUNT=6`, `SCRUB_TIME_CONSTANT_MS=80`, `SCRUB_SETTLE_EPSILON=0.00035`, `MAX_CONCURRENT_LOADS=6`, `MAX_CONCURRENT_DECODES=2`, `DECODE_STAGGER_MS=12`, `BLEND_FRACTION_THRESHOLD=0.05`, `SAFE_CONTAIN=0.94`.
 - Driver del progreso: en desktop `[data-stage-scroll]` (sección completa); en móvil el propio visor. `targetProgress = clamp(-rect.top / (rect.height - innerHeight), 0, 1)`.
 
 ### Render en canvas
@@ -185,7 +189,7 @@ Implementado en `src/components/ScrollFrameStage.tsx` (`id="registro-visual"`, c
 - Micro-cámara (desactivada en reduced-motion): `zoom = 1.006 + 0.006·sin(4πp)`, `panX = 2.2·sin(2πp)`, `panY = 1.4·cos(2πp)`.
 - **Frame-blending continuo:** dibuja frame base; si la fracción decimal > `0.05`, superpone el siguiente con `globalAlpha = fracción`.
 - **Scrub con damping exponencial** independiente de FPS; `rAF` se detiene al asentarse (`|target - displayed| < epsilon`).
-- **Precarga:** cola de hasta 6 cargas simultáneas, prioridad por cercanía al playhead (+3000 − 60·distancia) y extremos de secuencia; fotogramas clave (0 y 95 de ambas secuencias) se encolan primero; `img.decode()` explícito con máximo 2 decodificaciones simultáneas y stagger de 12 ms.
+- **Precarga:** ráfaga inicial obligatoria `ensamble 0..14` + `operacion 0..5` con boost de prioridad; luego el resto y los extremos (0 y 95 ya incluidos en la ráfaga). Cola de hasta 6 cargas simultáneas, prioridad por cercanía al playhead (+3000 − 60·distancia); `img.decode()` explícito con máximo 2 decodificaciones simultáneas y stagger de 12 ms. El `<link rel="preload">` del layout y el poster `frame_047` cubren la pre-hidratación.
 - **Fallback:** si falla `frame_001` la secuencia se marca `unavailable` y se dibuja `paintPlaceholder` (glow + grilla + marco + título/subtítulo en mono). Si no hay ningún frame aún, se pinta el fondo del tema.
 - **Paleta adaptativa:** `readCanvasPalette()` lee `--canvas-backdrop`, `--canvas-glow`, `--canvas-glow-mid`, `--glow-transparent`, `--canvas-grid`, `--accent-lime`, `--canvas-text`, `--canvas-muted`; el `MutationObserver` de `data-theme` la relee y repinta.
 - Datos expuestos en el DOM del visor: `data-phase`, `data-sequence`, `data-frame`, `data-sequence-progress`, `data-transition`, `data-reduced-motion`.
@@ -198,6 +202,11 @@ Implementado en `src/components/ScrollFrameStage.tsx` (`id="registro-visual"`, c
 - Inferior izquierdo: "Fotograma" + contador único `F 001 / 096` (`frameLabelRef`, sin superposiciones).
 - Inferior derecho: pista `.hud-phase-track` (Ensamble / Operación / Estático) en ventana `w-[76px] overflow-hidden`, porcentaje `000%`/`FIJO` y barra de progreso `scaleX(sequenceProgress)` (`origin-left bg-accent-lime` sobre `h-px bg-hairline`).
 - Las pistas se desplazan con `translate3d` a `-33.333 %` (operación) y `-66.666 %` (estático) según `data-stage-state`.
+
+### Callouts por etapa
+
+- Capa `.stage-callout` (`z-[15]`, `aria-hidden="true"`, `pointer-events-none`) entre el canvas y el HUD; 7 bloques `STAGE_CALLOUTS`: 3 de ensamble (Planificación / Montaje / Puesta en marcha), 1 de relevo y 3 de operación (Preparación / Ejecución / Continuidad), con copy tomado de la columna editorial existente.
+- `syncCallouts(sample)` se ejecuta dentro de `syncHud`: calcula el índice con `calloutIndexFor(displayedProgress)` y solo escribe `data-visible="true|false"` en los nodos (sin estado React). Solo anima `opacity` y `translate3d(0, 8px → 0)` en 240 ms `--ease-out-quint`; se oculta en `travel` y con reduced-motion queda todo en `false`.
 
 ### Relevo de columnas (FLIP + 3 tiempos)
 
@@ -237,6 +246,8 @@ Implementado en `src/components/ScrollFrameStage.tsx` (`id="registro-visual"`, c
   - **Tier 3 conservado:** fades de color/borde en `.nav-link`, `.pressable`, `.theme-toggle` (150 ms).
   - **JS:** `ScrollFrameStage` salta a fase `estatico` (frame 47), sin listeners de scroll/resize, sin WAAPI y sin inercia; el `layoutState` se fija directo en `estatico`. `RevealController` revela todo y no añade `.js-reveal`. Escucha cambios en caliente de la preferencia.
 - **Semántica:** un `h1`, `h2` por capítulo, `h3` por subsección, `h4` por tarjeta; decoraciones con `aria-hidden="true"`; `aria-label` en regiones y `<canvas>`; skip link; menú móvil con `aria-expanded`/`aria-controls`.
+- **Contraste:** los niveles `text-zinc-500` y `text-zinc-600` se sobrescriben en `globals.css` (oscuro `#8f9ba3`/`#849098`; claro `#56655b`/`#58675d`) para mantener ≥ 4.5:1 sobre superficies; el tema claro conserva la escala verdosa. Las listas de descripción (`<dl>`) deben contener solo `<dt>`/`<dd>` directos dentro de cada `<div>` agrupador.
+- **Callouts en móvil:** `.stage-callout` muestra solo código y título bajo `sm` (el detalle aparece desde `sm`); el HUD inferior reserva `pb-20` para no chocar con `ThemeToggle`.
 
 ---
 
@@ -260,7 +271,8 @@ Implementado en `src/components/ScrollFrameStage.tsx` (`id="registro-visual"`, c
 ### Imágenes y medios
 
 - Nuevas imágenes de proyecto: guardar en `public/proyectos/` y registrar en `PROJECTS` (index, client, location, sector, scope, detail, image, alt). Usar `next/image` con `fill`, `sizes` y `object-cover`; el contenedor ya tiene `aspect-[16/9] overflow-hidden` y `.project-image` para el hover.
-- No reemplazar los 96 fotogramas sin mantener el formato `frame_001.webp … frame_096.webp` en ambas carpetas; si faltan medios, el canvas cae automáticamente al respaldo estático.
+- No reemplazar los 96 fotogramas sin mantener el formato `frame_001.webp … frame_096.webp` en ambas carpetas (y su variante `sm/`); si faltan medios, el canvas cae automáticamente al respaldo estático.
+- Regenerar medios: `node scripts/extract-frames.mjs` exige los videos `ensamble.mp4`/`operacion.mp4` en la raíz, extrae 96 frames 1440×810 y deriva `sm/` 960×540; con `node scripts/extract-frames.mjs --sm-only` solo se deriva `sm/` desde los frames 1440×810 existentes.
 
 ### Prohibiciones de diseño
 
@@ -279,4 +291,20 @@ Implementado en `src/components/ScrollFrameStage.tsx` (`id="registro-visual"`, c
 2. `npm run lint`
 3. `npm run build`
 4. `rg -n "Obras Civiles" src` sin coincidencias.
-5. Revisar en desktop (≥1024 px), móvil y con `prefers-reduced-motion: reduce` que no haya overflow horizontal ni errores de consola.
+5. `npm run test:e2e` (Playwright + axe).
+6. Revisar en desktop (≥1024 px), móvil y con `prefers-reduced-motion: reduce` que no haya overflow horizontal ni errores de consola.
+
+---
+
+## 11. Pruebas E2E (Playwright + axe)
+
+- **Instalación única:** `npm install` y `npx playwright install chromium webkit` (binarios en caché local, fuera del repo).
+- **Comando:** `npm run test:e2e` levanta `npm run build && npm run start` en `http://localhost:3000` (si el puerto está ocupado, detener el proceso antes); `npm run test:e2e:ui` abre el modo interactivo.
+- **Proyectos:** `desktop-chromium` (1440×900), `tablet-chromium` (820×1180, variante `sm`), `mobile-chromium` (390×844, DPR 2), `mobile-webkit` (390×844, DPR 3) y `reduced-motion` (solo `tests/e2e/reduced-motion.spec.ts`).
+- **Cobertura:**
+  - `tests/e2e/scroll-stage.spec.ts`: DPR del canvas, poster responsive, variante de frames solicitada por red (`sm` <1024 px / `hd` escritorio), fases/frames/HUD/callouts en 7 checkpoints, overflow horizontal y reversibilidad del relevo. Guarda capturas en `test-results/artifacts/…` en `p=0.23`, `0.50` y `0.78`.
+  - `tests/e2e/reduced-motion.spec.ts`: encuadre estático 048, sin callouts ni reacción al scroll, y cambio de preferencia en caliente.
+  - `tests/e2e/accessibility.spec.ts`: axe (WCAG A/AA) en tema inicial y alterno tras revelar toda la página; menú móvil, pestañas de certificación por teclado, switch de Centinela y persistencia de tema.
+  - `tests/e2e/navigation.spec.ts`: anclas de `NAV_LINKS`/`FOOTER_NAV_LINKS`, metadatos, `h1` único, ausencia de "Obras Civiles" y salto de ancla en escritorio.
+- **Errores:** la fixture `tests/e2e/fixtures.ts` falla cualquier prueba con `console.error` o excepción no capturada.
+- **Artefactos ignorados:** `test-results/`, `playwright-report/`, `blob-report/`, `.lighthouse/` (también en `eslint.config.mjs`).

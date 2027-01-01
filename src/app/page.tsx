@@ -397,42 +397,37 @@ export default function Home() {
                           : ""
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className="text-[9px] uppercase tracking-[0.2em] text-zinc-600"
-                          style={monoStyle}
-                        >
-                          {metric.code}
+                      <dt style={monoStyle}>
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-[9px] uppercase tracking-[0.2em] text-zinc-600">
+                            {metric.code}
+                          </span>
+                          <span className="text-[9px] uppercase tracking-[0.16em] text-zinc-600">
+                            {metric.unit}
+                          </span>
                         </span>
-                        <span
-                          className="text-[9px] uppercase tracking-[0.16em] text-zinc-600"
-                          style={monoStyle}
-                        >
-                          {metric.unit}
+                        <span className="mt-3 block text-[9px] uppercase leading-4 tracking-[0.16em] text-zinc-500">
+                          {metric.label}
                         </span>
-                      </div>
-                      <dd
-                        className="mt-3 text-3xl font-semibold leading-none tracking-tight text-zinc-100 tabular-nums sm:text-[2rem]"
-                        style={monoStyle}
-                      >
-                        {metric.value}
-                      </dd>
-                      <dt
-                        className="mt-2.5 text-[9px] uppercase leading-4 tracking-[0.16em] text-zinc-500"
-                        style={monoStyle}
-                      >
-                        {metric.label}
                       </dt>
-                      <div aria-hidden="true" className="mt-3 flex items-center gap-1">
-                        {Array.from({ length: 7 }).map((_, tick) => (
-                          <span
-                            key={tick}
-                            className={`h-1 w-1 ${
-                              tick === 0 ? "bg-accent-lime" : "bg-hairline-strong"
-                            }`}
-                          />
-                        ))}
-                      </div>
+                      <dd style={monoStyle}>
+                        <span className="mt-1.5 block text-3xl font-semibold leading-none tracking-tight text-zinc-100 tabular-nums sm:text-[2rem]">
+                          {metric.value}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="mt-3 flex items-center gap-1"
+                        >
+                          {Array.from({ length: 7 }).map((_, tick) => (
+                            <span
+                              key={tick}
+                              className={`h-1 w-1 ${
+                                tick === 0 ? "bg-accent-lime" : "bg-hairline-strong"
+                              }`}
+                            />
+                          ))}
+                        </span>
+                      </dd>
                     </div>
                   ))}
                 </dl>
@@ -1008,24 +1003,24 @@ export default function Home() {
                   >
                     {SPEC_CELLS.map((cell) => (
                       <div key={cell.label} className="flex flex-col bg-surface p-5">
-                        <div className="flex items-center justify-between gap-3">
-                          <dt
-                            className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-zinc-500"
-                            style={monoStyle}
-                          >
+                        <dt
+                          className="flex items-center justify-between gap-3 text-[10px] uppercase tracking-[0.22em] text-zinc-500"
+                          style={monoStyle}
+                        >
+                          <span className="flex items-center gap-2">
                             <span
                               aria-hidden="true"
                               className="h-1 w-1 shrink-0 bg-accent-lime"
                             />
                             {cell.label}
-                          </dt>
+                          </span>
                           <span
                             className="text-[9px] uppercase tracking-[0.2em] text-zinc-600"
                             style={monoStyle}
                           >
                             {cell.code}
                           </span>
-                        </div>
+                        </dt>
                         {cell.code === "R-03" ? (
                           <dd className="mt-3 flex flex-1 flex-col">
                             <CertificationTabs />

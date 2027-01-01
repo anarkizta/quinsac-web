@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Artefactos de pruebas y auditorías:
+    "test-results/**",
+    "playwright-report/**",
+    "blob-report/**",
+    ".lighthouse/**",
   ]),
 ]);
 
